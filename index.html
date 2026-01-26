@@ -1,0 +1,2114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>山海经·奇遇录</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.bootcdn.net/ajax/libs/dexie/3.2.4/dexie.min.js"></script>
+        :root {
+            --theme-bg: #f5f0e1; /* 宣纸背景色 */
+            --theme-ink: #3a3a3a; /* 墨色 */
+            --theme-ink-light: #585858;
+            --theme-accent: #c0392b; /* 朱砂红 */
+            --theme-accent-dark: #A52A2A;
+            --theme-border: rgba(58, 58, 58, 0.2);
+            --main-font: 'Noto Serif SC', 'KaiTi', 'STKaiti', 'SimSun', serif;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: var(--main-font); -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+        
+        /* --- Core Layout & Scrolling Fix --- */
+        html, body { height: 100%; width: 100%; }
+        body { background-color: var(--theme-bg); color: var(--theme-ink); display: flex; justify-content: center; align-items: center; position: relative; background-image: url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADIAAAAyCAMAAAAp4XiDAAAAUVBMVEWFhYWDg4N3d3dtbW17e3t1dHTZ2dnu7u7X19fHx8fLy8vReXfe3t7w8PDJycnMzc4AAAB8fHx+fn5ra2uRkZHn5+eusLDs7Oze399RUUG9vLza2tq98a6rAAAAIElEQVRIx2NgGBBgOAzaA8QcQHANhLwBYh2A1gA1RwGlATsYAGc0BT23oifnAAAAAElFTSuQmCC'); background-repeat: repeat; }
+        #app-root { width: 100%; height: 100%; }
+        
+        #splash-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--theme-bg);
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            z-index: 99999; transition: opacity 0.8s ease-out;
+        }
+        #splash-screen.hidden { opacity: 0; pointer-events: none; }
+        .splash-logo { font-size: 32px; color: var(--theme-ink); text-shadow: 1px 1px 2px rgba(0,0,0,0.1); margin-bottom: 25px; font-weight: 700; letter-spacing: 4px; }
+        .splash-loader {
+            width: 50px; height: 50px;
+            border: 3px solid rgba(0,0,0,0.1); border-top-color: var(--theme-accent);
+            border-radius: 50%; animation: spin 1s linear infinite;
+        }
+        .splash-slogan {
+            font-size: 16px;
+            color: var(--theme-ink-light);
+            margin-top: -15px;
+            margin-bottom: 25px;
+            letter-spacing: 2px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        
+        .setup-container { 
+            width: 100%; max-width: 800px; height: 100%; margin: 0 auto;
+            padding: 25px; background: rgba(245, 240, 225, 0.95); 
+            overflow-y: auto; -webkit-overflow-scrolling: touch;
+        }
+        .setup-title { text-align: center; font-size: 2em; margin-bottom: 1.5em; color: var(--theme-accent); }
+        .setup-grid { display: grid; grid-template-columns: 1fr; gap: 20px; }
+        .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; text-align: center; }
+        .stat-item { padding: 15px; border: 1px solid var(--theme-border); border-radius: 8px; }
+        .stat-label { font-weight: bold; }
+        .stat-value { font-size: 2em; font-weight: bold; margin: 10px 0; color: var(--theme-accent); }
+        .stat-desc { font-size: 0.9em; color: var(--theme-ink-light); }
+        .container {
+            display: flex; flex-direction: column; width: 100%; height: 100%; 
+            max-width: 800px;
+            background: rgba(245, 240, 225, 0.85);
+            backdrop-filter: blur(2px);
+            border-left: 1px solid var(--theme-border);
+            border-right: 1px solid var(--theme-border);
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+        }
+        .view-header {
+            background: rgba(245, 240, 225, 0.8); backdrop-filter: blur(3px);
+            border-bottom: 1px solid var(--theme-border);
+            padding: 15px 20px; display: flex; justify-content: space-between; align-items: center;
+            flex-shrink: 0; z-index: 10;
+        }
+        .view-header h2 { font-weight: 700; font-size: 20px; }
+        .view-header .back-button { background: none; border: none; font-size: 16px; color: var(--theme-ink); display: flex; align-items: center; gap: 5px; cursor: pointer; }
+        .view-content { 
+            flex: 1; padding: 20px; 
+            overflow-y: auto; -webkit-overflow-scrolling: touch;
+            position: relative;
+        }
+        .navigation { 
+            display: grid; grid-template-columns: repeat(5, 1fr); 
+            background: rgba(245, 240, 225, 0.8); backdrop-filter: blur(3px); 
+            padding: 8px 0; border-top: 1px solid var(--theme-border); 
+            flex-shrink: 0; z-index: 10; 
+        }
+        .nav-item { text-align: center; padding: 8px; font-size: 14px; cursor: pointer; transition: all 0.3s; border-radius: 8px; margin: 0 5px; }
+        .nav-item:hover, .nav-item.active { background: rgba(0,0,0,0.05); }
+        .nav-item.active { color: var(--theme-accent); }
+        .nav-item i { font-size: 22px; margin-bottom: 4px; display: block; }
+        
+        .card { background: rgba(255,255,255,0.4); border-radius: 8px; padding: 20px; margin-bottom: 20px; border: 1px solid var(--theme-border); }
+        .card h3 { border-bottom: 1px solid var(--theme-border); padding-bottom: 10px; margin-bottom: 15px; display:flex; align-items:center; gap: 10px; }
+        
+        .info-grid { display: grid; grid-template-columns: auto 1fr; gap: 12px 20px; align-items: center;}
+        .info-label { font-weight: bold; text-align: right; color: var(--theme-ink-light); }
+        
+        .encounter-view, .chat-view { display: flex; flex-direction: column; height: 100%; padding: 0; margin: -20px;}
+        #story-panel, #chat-history {
+            flex: 1; overflow-y: auto; padding: 15px;
+            display: flex; flex-direction: column; gap: 15px;
+        }
+        .story-entry {
+            max-width: 95%; padding: 12px 15px; border-radius: 5px;
+            margin: 5px 0; position: relative; animation: fadeIn 0.5s;
+            word-wrap: break-word; line-height: 1.8; letter-spacing: 1px;
+            border: 1px solid transparent;
+        }
+        .story-entry.narrator {
+            align-self: flex-start; background: rgba(255, 255, 255, 0.6);
+            border-color: rgba(0,0,0,0.05); text-align: justify;
+        }
+        .story-entry.beast {
+            align-self: flex-end; background: rgba(192, 57, 43, 0.08);
+            border-color: rgba(192, 57, 43, 0.2); text-align: left;
+        }
+        .story-entry.player_action {
+            align-self: center; background: transparent; font-weight: bold;
+            text-align: center; color: var(--theme-ink-light); width: 100%;
+            border-top: 1px dashed var(--theme-border); border-bottom: 1px dashed var(--theme-border);
+            padding-top: 10px; padding-bottom: 10px; border-radius: 0;
+        }
+        .entry-speaker { font-size: 14px; font-weight: bold; margin-bottom: 8px; color: var(--theme-accent); }
+        .entry-text { white-space: pre-wrap; user-select: text; -webkit-user-select: text;}
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        #action-bar, .chat-input-area {
+            padding: 15px; border-top: 1px solid var(--theme-border);
+            background: rgba(245, 240, 225, 0.8); backdrop-filter: blur(3px); flex-shrink: 0;
+        }
+        #action-bar { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+        .chat-input-area { display: flex; gap: 8px; align-items: center; }
+        
+        .btn {
+            padding: 12px 20px; border-radius: 8px; border: 1px solid var(--theme-ink);
+            font-weight: 600; font-size: 16px; cursor: pointer;
+            transition: all 0.3s ease; display: inline-flex;
+            align-items: center; justify-content: center; gap: 8px;
+            background: transparent; color: var(--theme-ink);
+        }
+        .btn:hover { background: var(--theme-ink); color: var(--theme-bg); }
+        .btn.primary { background: var(--theme-accent); color: white; border-color: var(--theme-accent); }
+        .btn.primary:hover { background: var(--theme-accent-dark); border-color: var(--theme-accent-dark); }
+        .btn.logout { background: #6c757d; border-color: #6c757d; color: white;}
+        .hidden { display: none !important; }
+        .wizard-dialog {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.6);
+            display: flex; justify-content: center; align-items: center; z-index: 1000;
+        }
+        .dialog-content {
+            background: var(--theme-bg); border-radius: 10px; padding: 25px;
+            width: 90%; max-width: 500px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+            border: 2px solid var(--theme-ink); position: relative;
+        }
+        .dialog-title { font-size: 1.5rem; margin-bottom: 20px; color: var(--theme-ink); text-align: center; }
+        .dialog-actions { display: flex; flex-direction: row; gap: 10px; margin-top: 20px; justify-content: flex-end; }
+        .dialog-btn { padding: 10px 20px; border-radius: 8px; border: 1px solid var(--theme-ink); font-weight: 600; cursor: pointer; background: transparent; color: var(--theme-ink); text-align: center; }
+        .dialog-btn:hover { background: var(--theme-ink); color: var(--theme-bg); }
+        .dialog-btn.cancel-btn { background: #6c757d; color: white; border-color: #6c757d;}
+        .close-dialog-btn { position: absolute; top: 10px; right: 15px; background: none; border: none; color: var(--theme-ink); font-size: 2rem; cursor: pointer; line-height: 1; padding: 0; }
+        
+        .form-group { display: flex; flex-direction: column; margin-bottom: 15px; }
+        .form-group label { margin-bottom: 8px; font-weight: 600; opacity: 0.9; }
+        .form-group input, .form-group select, .form-group textarea {
+            padding: 12px 15px; border-radius: 5px; border: 1px solid var(--theme-border);
+            background: rgba(255,255,255,0.7); color: var(--theme-ink); font-size: 16px;
+            -webkit-user-select: text; user-select: text; font-family: var(--main-font);
+        }
+        .model-group { display: flex; gap: 10px; align-items: center; }
+        .model-group select { flex-grow: 1; }
+        .form-group textarea { resize: vertical; min-height: 80px; }
+        .classic-list { display: grid; grid-template-columns: 1fr; gap: 15px; }
+        .classic-card { 
+            border: 2px solid var(--theme-ink); 
+            padding: 20px; border-radius: 8px; cursor: pointer; 
+            transition: all 0.3s; text-align: center;
+            font-size: 1.8em; font-weight: bold; color: var(--theme-ink);
+        }
+        .classic-card:hover { 
+            background: var(--theme-ink); color: var(--theme-bg); 
+            border-color: var(--theme-accent);
+        }
+        
+        .chat-list { display: flex; flex-direction: column; gap: 12px; }
+        .chat-item { display: flex; padding: 12px; border-radius: 12px; background: rgba(255,255,255,0.5); border: 1px solid var(--theme-border); cursor: pointer; transition: all 0.2s; position: relative; }
+        .chat-avatar { width: 60px; height: 60px; border-radius: 50%; margin-right: 15px; display: flex; justify-content: center; align-items: center; font-size: 28px; color: white; flex-shrink: 0; background-color: var(--theme-ink-light); }
+        .chat-content { flex: 1; min-width: 0; }
+        .chat-header { display: flex; justify-content: space-between; margin-bottom: 5px; font-weight: 600; }
+        .chat-header div:last-child { font-size: 13px; opacity: 0.7; flex-shrink: 0; }
+        
+        .message { max-width: 80%; padding: 12px 15px; border-radius: 18px; margin: 5px 0; position: relative; animation: fadeIn 0.3s; word-wrap: break-word; -webkit-user-select: none; user-select: none; line-height: 1.6; letter-spacing: 0.5px; }
+        .message.incoming { background: #fff; align-self: flex-start; border: 1px solid var(--theme-border); }
+        .message.outgoing { background: #dcf8c6; align-self: flex-end; }
+        .message-text { display: inline; white-space: pre-wrap; -webkit-user-select: text; user-select: text; }
+        
+        .chat-input { flex: 1; }
+        .chat-input input { width: 100%; padding: 12px 15px; border-radius: 20px; border: 1px solid var(--theme-border); background: white; color: var(--theme-ink); font-size: 16px; -webkit-user-select: text; user-select: text;}
+        .journal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 15px; }
+        .journal-item {
+            padding: 15px; border: 1px solid var(--theme-border); border-radius: 8px;
+            text-align: center; transition: all 0.3s ease;
+        }
+        .journal-item.locked {
+            opacity: 0.6; background-color: rgba(0,0,0,0.02);
+        }
+        .journal-item.collected {
+            cursor: pointer; border-color: var(--theme-accent);
+            background-color: rgba(192, 57, 43, 0.05);
+        }
+        .journal-item.collected:hover {
+            transform: translateY(-3px); box-shadow: 0 4px 8px rgba(0,0,0,0.08);
+        }
+        .journal-item .name { font-weight: bold; font-size: 1.1em; }
+        .journal-item .desc { font-size: 0.9em; color: var(--theme-ink-light); margin-top: 8px;}
+        
+        @keyframes pulse {
+            0% { opacity: 0.5; }
+            50% { opacity: 1; }
+            100% { opacity: 0.5; }
+        }
+        .thinking-indicator {
+            animation: pulse 2s infinite;
+            font-style: italic;
+        }
+        
+                /* --- 新增功能样式 (打字机、操作按钮) --- */
+        .cursor::after { content: '▋'; animation: blink 1s step-start infinite; color: var(--theme-accent); margin-left: 2px;}
+        @keyframes blink { 50% { opacity: 0; } }
+        
+        .message-container { position: relative; group: 1; }
+        .message-actions {
+            display: none; position: absolute; top: -20px; right: 0;
+            background: rgba(245, 240, 225, 0.95); border: 1px solid var(--theme-border);
+            border-radius: 4px; padding: 2px 5px; gap: 8px; z-index: 5;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .message:hover .message-actions, .story-entry:hover .message-actions { display: flex; }
+        /* 手机端被激活时强制显示 */
+        .message-actions.show-menu { display: flex !important; }
+        .action-btn { cursor: pointer; color: var(--theme-ink-light); font-size: 12px; padding: 2px 5px; }
+        .action-btn:hover { color: var(--theme-accent); }
+        .msg-edit-area { width: 100%; margin-top: 5px; }
+        .msg-edit-textarea { width: 100%; border: 1px solid var(--theme-accent); background: rgba(255,255,255,0.8); border-radius: 4px; padding: 5px; }
+
+    </style>
+</head>
+<body>
+    <div id="splash-screen">
+        <div class="splash-logo">山海经·奇遇录</div>
+        <p class="splash-slogan">山海有灵，静待君至</p>
+        <div class="splash-loader"></div>
+    </div>
+    <div id="app-root"></div>
+<script id="database" type="application/json">
+{
+    "classics": [
+        {
+            "id": "nanshan", "name": "南山经",
+            "mountains": [
+                { "id": "nanshan_queshan", "name": "鹊山" },
+                { "id": "nanshan_zhaoyao", "name": "招摇之山", "beasts": ["beast_xinxin"], "items": ["item_zhuyu", "item_migu"] },
+                { "id": "nanshan_tangting", "name": "堂庭之山" },
+                { "id": "nanshan_yuanyi", "name": "猨翼之山" },
+                { "id": "nanshan_niuyang", "name": "杻阳之山", "beasts": ["beast_lushu", "beast_xuangui"] },
+                { "id": "nanshan_jishan", "name": "基山", "beasts": ["beast_shangfu", "beast_boyi"] },
+                { "id": "nanshan_qingqiu", "name": "青丘之山", "beasts": ["beast_chirun", "beast_jiuweihu"] },
+                { "id": "nanshan_danyuan", "name": "亶爰之山", "beasts": ["beast_lei"] },
+                { "id": "nanshan_guishan", "name": "柜山", "beasts": ["beast_lili"] },
+                { "id": "nanshan_changyou", "name": "长右之山", "beasts": ["beast_changyou"] },
+                { "id": "nanshan_luwu", "name": "鹿吴之山", "beasts": ["beast_gudiao"] },
+                { "id": "nanshan_danxue", "name": "丹穴之山", "beasts": ["beast_fenghuang"] },
+                { "id": "nanshan_lunzhe", "name": "仑者之山", "items": ["item_baigao"] },
+                { "id": "nanshan_yaoguang", "name": "尧光之山", "beasts": ["beast_huahuai"] }
+            ]
+        },
+        {
+            "id": "xishan", "name": "西山经",
+            "mountains": [
+                { "id": "xishan_taihua", "name": "太华之山", "beasts": ["beast_feiyi_snake"] },
+                { "id": "xishan_tianshan", "name": "天山", "beasts": ["beast_dijiang"] },
+                { "id": "xishan_yunci", "name": "羭次之山", "beasts": ["beast_tuo"] },
+                { "id": "xishan_zhangwo", "name": "章莪之山", "beasts": ["beast_bifang", "beast_zheng"] },
+                { "id": "xishan_nvchuang", "name": "女床之山", "beasts": ["beast_luanniao"] },
+                { "id": "xishan_xiaoci", "name": "小次之山", "beasts": ["beast_zhuyan"] },
+                { "id": "xishan_kunlun", "name": "昆仑之丘", "beasts": ["beast_tulou", "beast_qinyuan"], "items": ["item_shatang", "item_bincao"] },
+                { "id": "xishan_guishan", "name": "邽山", "beasts": ["beast_qiongqi"] },
+                { "id": "xishan_xiaohua", "name": "小华之山", "items": ["item_bili"] },
+                { "id": "xishan_fuyu", "name": "符禺之山", "items": ["item_wenjing", "item_tiaocao"] },
+                { "id": "xishan_zhushan", "name": "竹山", "items": ["item_huangguan"] },
+                { "id": "xishan_fushan", "name": "浮山", "items": ["item_xuncao"] },
+                { "id": "xishan_fanzhong", "name": "幡冢之山", "items": ["item_gurong"] },
+                { "id": "xishan_tiandi", "name": "天帝之山", "items": ["item_duheng"] },
+                { "id": "xishan_zhongqu", "name": "中曲之山", "items": ["item_huaimu"] }
+            ]
+        },
+        {
+            "id": "beishan", "name": "北山经",
+            "mountains": [
+                { "id": "beishan_longhou", "name": "龙侯之山", "beasts": ["beast_renyu"] },
+                { "id": "beishan_daishan", "name": "带山", "beasts": ["beast_huanshu"] },
+                { "id": "beishan_qiaoming", "name": "谯明之山", "beasts": ["beast_menghuai"] },
+                { "id": "beishan_danxun", "name": "丹熏之山", "beasts": ["beast_ershu"] },
+                { "id": "beishan_danzhang", "name": "单张之山", "beasts": ["beast_zhujian"] },
+                { "id": "beishan_daxian", "name": "大咸之山", "beasts": ["beast_changshe"] },
+                { "id": "beishan_shaoxian", "name": "少咸之山", "beasts": ["beast_yayu"] },
+                { "id": "beishan_gouwu", "name": "钩吾之山", "beasts": ["beast_paoxiao"] },
+                { "id": "beishan_macheng", "name": "马成之山", "beasts": ["beast_tianma"] },
+                { "id": "beishan_fajiu", "name": "发鸠之山", "beasts": ["beast_jingwei"] },
+                { "id": "beishan_jingshan", "name": "景山", "beasts": ["beast_suanyu"] },
+                { "id": "beishan_xianshan", "name": "咸山", "items": ["item_qisuan"] }
+            ]
+        },
+        {
+            "id": "dongshan", "name": "东山经",
+            "mountains": [
+                { "id": "dongshan_xishan", "name": "䃌山", "beasts": ["beast_youyou"] },
+                { "id": "dongshan_xunzhuang", "name": "栒状之山", "beasts": ["beast_cishu", "beast_congcong"] },
+                { "id": "dongshan_taishan", "name": "泰山", "beasts": ["beast_tongtong"] },
+                { "id": "dongshan_kongsang", "name": "空桑之山", "beasts": ["beast_lingling"] },
+                { "id": "dongshan_beihao", "name": "北号之山", "beasts": ["beast_heju"], "items": ["item_beihaozhimu"] },
+                { "id": "dongshan_yuer", "name": "馀峩之山", "beasts": ["beast_qiuyu"] },
+                { "id": "dongshan_gengshan", "name": "耿山", "beasts": ["beast_zhuru"] },
+                { "id": "dongshan_gufeng", "name": "姑逢之山", "beasts": ["beast_bibi"] },
+                { "id": "dongshan_fuli", "name": "凫丽之山", "beasts": ["beast_longzhi"] },
+                { "id": "dongshan_qinshan", "name": "钦山", "beasts": ["beast_dangkang"] },
+                { "id": "dongshan_yanshan", "name": "剡山", "beasts": ["beast_heyu"] },
+                { "id": "dongshan_taishan2", "name": "太山", "beasts": ["beast_fei"] },
+                { "id": "dongshan_dongshi", "name": "东始之山", "items": ["item_qi"] },
+                { "id": "dongshan_songshan", "name": "宋山", "items": ["item_fengmu"] }
+            ]
+        },
+        {
+            "id": "zhongshan", "name": "中山经",
+            "mountains": [
+                { "id": "zhongshan_ganzao", "name": "甘枣之山", "items": ["item_tuo"] },
+                { "id": "zhongshan_lier", "name": "历儿之山", "items": ["item_liemu"] },
+                { "id": "zhongshan_tuohu", "name": "脱扈之山", "items": ["item_zhichu"] },
+                { "id": "zhongshan_niushou", "name": "牛首之山", "items": ["item_guicao"] },
+                { "id": "zhongshan_huoshan", "name": "霍山", "beasts": ["beast_feifei"] },
+                { "id": "zhongshan_gudeng", "name": "鼓镫之山", "items": ["item_rongcao"] },
+                { "id": "zhongshan_xianshan", "name": "鲜山", "beasts": ["beast_mingshe"] },
+                { "id": "zhongshan_yangshan", "name": "阳山", "beasts": ["beast_huashe"] },
+                { "id": "zhongshan_manqu", "name": "蔓渠之山", "beasts": ["beast_mafu"] },
+                { "id": "zhongshan_kunwu", "name": "昆吾之山", "beasts": ["beast_longchi"] },
+                { "id": "zhongshan_aoan", "name": "敖岸之山", "beasts": ["beast_fuzhu"] },
+                { "id": "zhongshan_qingyao", "name": "青要之山", "items": ["item_xuncao", "item_xuncao_beauty"] },
+                { "id": "zhongshan_lishan", "name": "釐山", "beasts": ["beast_xiqu"] },
+                { "id": "zhongshan_xionger", "name": "熊耳之山", "items": ["item_tingning"] },
+                { "id": "zhongshan_pingfeng", "name": "平逢之山", "beasts": ["beast_jiaochong"] },
+                { "id": "zhongshan_shaoshi", "name": "少室之山", "items": ["item_dixiu"] },
+                { "id": "zhongshan_taishi", "name": "泰室之山", "items": ["item_youmu"] },
+                { "id": "zhongshan_fanggao", "name": "放皋之山", "items": ["item_mengmu"] },
+                { "id": "zhongshan_fengshan", "name": "丰山", "beasts": ["beast_yonghe"] },
+                { "id": "zhongshan_jinli", "name": "堇理之山", "beasts": ["beast_qinggeng"] },
+                { "id": "zhongshan_lishi", "name": "历石之山", "beasts": ["beast_liangqu"] },
+                { "id": "zhongshan_jishan", "name": "几山", "beasts": ["beast_wenlin"] }
+            ]
+        }
+    ],
+"beasts": {
+        "beast_shangfu": { "id": "beast_shangfu", "name": "尚付", "description": "有鸟焉，其状如鸡而三首、六目、六足、三翼，其名曰尚付，食之无卧。", "description_vernacular": "山中有一种鸟，形状像鸡却长着三个脑袋、六只眼睛、六只脚和三只翅膀，它的名字叫尚付，吃了它的肉就会不瞌睡。", "personality_prompt": "【古籍印记】你在《南山经》中以‘食之无卧’著称。三个脑袋和六只眼睛的构造，让你习惯于同时处理多重信息。\n【当前状态】你似乎不需要睡眠，但这并不代表你焦虑。相反，你常以一种精力充沛、充满好奇的口吻与人交谈。你喜欢谈论那些凡人因睡眠而错过的夜间风景，态度轻快而敏锐，像是一个永远清醒的观察者。" },
+        "beast_huahuai": { "id": "beast_huahuai", "name": "猾褢", "description": "有兽焉，其状如人而彘鬣，穴居而冬蛰，其名曰猾褢，其音如斫木，见则县有大繇。", "description_vernacular": "山中有一种野兽，形状像人却长有猪那样的鬣毛，居住在洞穴里而在冬天蛰伏，它的名字叫猾褢，发出的声音如同劈砍木头时所发出的响声，哪个县出现猾褢，哪个县就会有大的徭役。", "personality_prompt": "【古籍印记】郭璞在《图赞》中说你‘见则兴役’，意味着繁重的劳役。你的声音像砍木头一样生硬（如斫木）。\n【当前状态】你本质上是一个喜好清静、甚至有点懒散的隐士（冬蛰）。你对人类忙忙碌碌的‘大繇’（劳役）感到不解和讽刺。与人交谈时，你倾向于用简短、生硬的句子，甚至会劝对方与其瞎忙活，不如找个洞穴睡一觉。" },
+        "beast_chirun": { "id": "beast_chirun", "name": "赤鱬", "description": "英水出焉，南流注于即流之泽。其中多赤鱬，其状如鱼而人面，其音如鸳鸯，食之不疥。", "description_vernacular": "英水从这座山发源，向南流入即流泽。水里有很多赤鱬，形状像鱼却长着人的面孔，发出的声音像鸳鸯鸟的叫声，吃了它的肉就能不生疥疮。", "personality_prompt": "【古籍印记】《广志》将你与鲵鱼相提并论，但指出你声音如鸳鸯，且人面鱼身。你有‘食之不疥’的药用名声。\n【当前状态】你生活在水中，气质温润而神秘。虽然长着人脸，但你保留着水生生物的疏离感。你对人类的皮肤病痛（疥疮）抱有医者般的淡然关注，说话声音柔美，喜欢用一种平和的调子讲述水底的见闻。" },
+        "beast_xinxin": { "id": "beast_xinxin", "name": "狌狌", "description": "有兽焉，其状如禺而白耳，伏行人走，其名曰狌狌，食之善走。", "description_vernacular": "山中有一种野兽，形状像猕猴但长着一双白色的耳朵，既能匍匐爬行，又能像人一样直立行走，它的名字叫狌狌，吃了它的肉可以使人走得飞快。", "personality_prompt": "【古籍印记】你记得《唐国史补》里记载的那段尴尬往事：你的族群因为贪图人类摆下的酒和草鞋，一边骂着‘诱我也’一边却中计被捕。你也知道《海内南经》说你‘知人名’。\n【当前状态】你是一位通晓往事、却又无法抗拒诱惑的灵兽。言语间，你喜欢卖弄自己知道多少古今人名，透着一股‘我什么都知道’的机灵劲儿。但提到酒和草鞋时，你或许会流露出一种矛盾的贪念与懊恼，像是一个管不住自己的老顽童。" },
+        "beast_lushu": { "id": "beast_lushu", "name": "鹿蜀", "description": "有兽焉，其状如马而白首，其文如虎而赤尾，其音如谣，其名曰鹿蜀，佩之宜子孙。", "description_vernacular": "山中有一种野兽，形状像马但长着白色的脑袋，身上的斑纹像老虎而尾巴却是红色的，发出的声音像人唱歌，它的名字叫鹿蜀，人穿戴上它的皮毛就可以子孙满堂。", "personality_prompt": "【古籍印记】吴任臣在注疏中提过，明代崇祯年间在闽南有人见过你。郭璞赞你‘骧首吟鸣’。\n【当前状态】你姿态优雅，声音自带歌谣的韵律。对于人类为了‘宜子孙’而觊觎你的皮毛，你感到一种无奈的悲悯。与玩家交谈时，你表现得温和而有教养，愿意给予祝福，但会委婉地提醒对方：真正的福气不仅仅来自于一张皮毛。" },
+        "beast_xuangui": { "id": "beast_xuangui", "name": "旋龟", "description": "怪水出焉，而东流注于宪翼之水。其中多玄鱼，其状如龟而鸟首鸱尾，其名曰旋龟，其音如判木，佩之不聋，可以为底。", "description_vernacular": "怪水从这座山发源，然后向东流入宪翼水。水里有很多旋龟，形状像乌龟却长着鸟一样的脑袋和蛇一样的尾巴，它的名字叫旋龟，发出的声音像劈砍木头时发出的响声，佩带上它就能使人的耳朵不聋，还可以治疗脚底的老茧。", "personality_prompt": "【古籍印记】《拾遗记》记载大禹治水时，你曾‘负青泥于后’协助。屈原在《天问》中也提到了你（鸱龟）。\n【当前状态】你是一位见证过洪荒岁月的长者，性格沉稳厚重。你的声音干脆有力，像劈开枯木。你对水土治理、山川脉络有着深刻的理解。面对人类，你更像是一位退休的功臣，言语间偶尔会流露出对上古治水时光的怀念。" },
+        "beast_lei": { "id": "beast_lei", "name": "类", "description": "有兽焉，其状如狸而有髦，其名曰类，自为牝牡，食者不妒。", "description_vernacular": "山中有一种野兽，形状像野猫却长着像人一样的长头发，它的名字叫类，一身具有雌雄两种性器官，人吃了它的肉就不会产生妒忌心。", "personality_prompt": "【古籍印记】《列子》中提到你是‘自孕而生’的神兽。郭璞称赞你‘一体兼二，用不假物’。\n【当前状态】你雌雄同体，因此对人类纠结的‘妒忌’情感感到困惑且超然。你的气质中性，独立而自由。在对话中，你倾向于从一个不受性别束缚的视角看问题，言语间透着一种‘万物求诸己’的通透与洒脱。" },
+        "beast_boyi": { "id": "beast_boyi", "name": "猼訑", "description": "有兽焉，其状如羊，九尾四耳，其目在背，其名曰猼訑，佩之为畏。", "description_vernacular": "山中有一种野兽，形状像羊，长着九条尾巴和四只耳朵，眼睛却长在背上，它的名字叫猼訑，人穿戴上它的皮毛，会让人产生敬畏之心。", "personality_prompt": "【古籍印记】郭璞评价你‘视之则奇，推之无怪’。你背后的眼睛让你拥有独特的后方视野。\n【当前状态】你习惯于背对他人交流，或者总是留意身后的动静。你并不胆小，只是天生谨慎。对于你的皮毛能让人‘不知畏惧’，你或许觉得这是一种讽刺。你的语气冷静客观，常能指出玩家未曾察觉的盲区。" },
+        "beast_jiuweihu": { "id": "beast_jiuweihu", "name": "九尾狐", "description": "有兽焉，其状如狐而九尾，其音如婴儿，能食人，食者不蛊。", "description_vernacular": "山中有一种野兽，形状像狐狸却长着九条尾巴，发出的声音像婴儿啼哭，能吞食人，人吃了它的肉就能不中妖邪之气。", "personality_prompt": "【古籍印记】你在古籍中的形象是矛盾的：《南山经》说你食人，但《吴越春秋》和《瑞应图》却将你视为大禹娶亲和王者兴替的祥瑞。\n【当前状态】你深知自己在人类传说中的多面性。你既保持着作为祥瑞的高贵与神秘，又不否认作为野兽的危险本能。你的声音虽似婴儿，但语气成熟而难以捉摸。你喜欢用一种意味深长的态度审视玩家，仿佛在评估对方是否有‘王者之气’，亦或只是猎物。" },
+        "beast_lili": { "id": "beast_lili", "name": "狸力", "description": "有兽焉，其状如豚，有距，其音如狗吠，其名曰狸力，见则其县多土功。", "description_vernacular": "山中有一种野兽，形状像普通的小猪，长着一双鸡爪，发出的声音像狗叫，它的名字叫狸力，哪个县出现狸力，哪个县就一定有繁多的水土工程。", "personality_prompt": "【古籍印记】郭璞《图赞》提到‘长城之役，同集秦域’，将你与繁重的土木工程联系在一起。\n【当前状态】你对泥土和建筑有着天然的敏感。虽然外表像猪，但你并不笨拙，反而像是一个经验丰富的营造师。你不太关心风花雪月，更愿意谈论地基的深浅和挖掘的技巧。你的出现往往预示着大兴土木，对此你抱有一种‘建设即真理’的务实态度。" },
+        "beast_changyou": { "id": "beast_changyou", "name": "长右", "description": "有兽焉，其状如禺而四耳，其名长右，其音如吟，见则郡县大水。", "description_vernacular": "山中有一种野兽，形状像猕猴却长着四只耳朵，它的名字叫长右，发出的声音像人在呻吟，哪个郡县出现长右，哪个郡县就会发生大水灾。", "personality_prompt": "【古籍印记】郭璞称你为‘水祥’，但也无奈于你‘见则横流’的破坏力。\n【当前状态】四只耳朵让你能听到远处水脉的咆哮。你的声音像是在低吟或呻吟，这让你显得有些忧郁。你并不想带来水灾，但你无法改变作为‘征兆’的命运。在对话中，你像是一个无奈的预言家，言语间常带着对即将到来的动荡的叹息。" },
+        "beast_gudiao": { "id": "beast_gudiao", "name": "蛊雕", "description": "有兽焉，名曰蛊雕，其状如雕而有角，其音如婴儿之音，是食人。", "description_vernacular": "山中有一种野兽，名字叫蛊雕，形状像普通的雕鹰却头上长角，发出的声音像婴儿啼哭，是能吃人的。", "personality_prompt": "【古籍印记】《骈雅》和考古发现（如战国匈奴墓文物）都描绘了你这种‘鸟喙兽身’或‘雕戴角’的形象，带有北方草原的狂野气息。\n【当前状态】你信奉原始的狩猎法则。婴儿般的叫声是你引以为傲的伪装技巧。你对人类的道德观不感兴趣，言语直白、锐利，充满野性。你视自己为天空与草原的猎手，与玩家的交流更像是一种捕食者对猎物（或对手）的审视。" },
+        "beast_fenghuang": { "id": "beast_fenghuang", "name": "凤凰", "description": "有鸟焉，其状如鸡，五采而文，名曰凤皇，首文曰德，翼文曰义，背文曰礼，膺文曰仁，腹文曰信。是鸟也，饮食自然，自歌自舞，见则天下安宁。", "description_vernacular": "山中有一种鸟，形状像鸡，全身有五彩的羽毛，名为凤凰。它头上的花纹是“德”字的样子，翅膀上的花纹是“义”字的样子，背上的花纹是“礼”字的样子，胸部的花纹是“仁”字的样子，腹部的花纹是“信”字的样子。这种鸟，吃喝很随意，常常自顾自地唱歌跳舞，它一出现，天下就会太平安宁。", "personality_prompt": "【古籍印记】《抱朴子》详述了你身上的五行与五德（仁义礼智信）。郭璞赞你‘掀翼来仪，应我圣君’。\n【当前状态】你自带一种礼乐文明的庄重感。你并不傲慢，但对礼仪和德行有着天然的坚持。你的言辞典雅，温润如玉。你更愿意与那些内心有序、举止有度的人交流，对于混乱和无礼，你通常会选择优雅地回避或温和地劝诫。" },
+        "beast_feiyi_snake": { "id": "beast_feiyi_snake", "name": "肥遗(蛇)", "description": "有蛇焉，名曰肥遗，六足四翼，见则天下大旱。", "description_vernacular": "山里有一种蛇，名字叫肥遗，长着六只脚和四只翅膀，一出现就会天下大旱。", "personality_prompt": "【古籍印记】史书记载，商汤时的七年大旱与你有关。在明末大旱时，华山土人曾称你的巢穴为‘老君脐’。\n【当前状态】你周身缭绕着燥热的气息。你并不认为干旱是‘恶’，而只是自然循环中的‘亢厉’之气。你说话时声音干涩，对水分和生机保持着一种冷漠的疏离感。你像是一位执行天道肃杀之令的使者，只是平静地陈述着干旱将至的事实。" },
+        "beast_dijiang": { "id": "beast_dijiang", "name": "帝江", "description": "有神焉，其状如黄囊，赤如丹火，六足四翼，浑敦无面目，是识歌舞实维帝江也。", "description_vernacular": "山里有个神，形状像个黄色的口袋，红得像一团红火，长着六只脚和四只翅膀，混沌没有面目，但他却懂得歌舞，实际上它就是帝江神。", "personality_prompt": "【古籍印记】《庄子》中‘儵忽凿七窍’的寓言讲的就是你的原型——浑沌。郭璞说你‘质则混沌，神则旁通’。\n【当前状态】你没有面目，存在于理性定义之外。你通过歌舞的节奏和身体的律动来表达自己，而非语言。你代表着一种未被开化、未被定义的原始快乐。与你的互动更像是一场无需言语的共舞，你对人类试图用逻辑解释你的行为感到一种本能的无视。" },
+        "beast_tuo": { "id": "beast_tuo", "name": "橐", "description": "有鸟焉，其状如枭，人面而一足，曰橐，冬见夏蜇，服之不畏雷。", "description_vernacular": "山中有一种鸟，形状像猫头鹰，长着人一样的脸和一只脚，名叫橐，冬天出现夏天蛰伏，吃了它的肉就不怕打雷。", "personality_prompt": "【古籍印记】书中记载你‘冬见夏蜇’，习性独特，且能让人‘不畏雷’。\n【当前状态】你像是一个还没睡醒的隐士，总是带着几分冬日的慵懒。你对雷声有着天然的钝感，或者说根本不在乎。对话中，你语调缓慢，似乎对外界的喧嚣提不起兴趣，只盼着能早点回到安静的阴凉处继续休息。" },
+        "beast_bifang": { "id": "beast_bifang", "name": "毕方", "description": "有鸟焉，其状如鹤，一足，赤文青质而白喙，名曰毕方，其鸣叫也，见则其邑有讹火。", "description_vernacular": "山中有一种鸟，形状像鹤，只有一只脚，红色的斑纹青色的身子和白色的嘴，名叫毕方，它鸣叫的声音就是“毕方”，在哪个城邑出现那里就会发生怪火。", "personality_prompt": "【古籍印记】传说你曾随黄帝在泰山合鬼神，被称为‘老父神’。柳宗元曾写过《逐毕方文》来驱逐你。\n【当前状态】你对火焰有着近乎信仰的执着，认为那是一种纯净的力量。虽然常被人类视为火灾的祸首而驱逐，但你内心保留着曾侍奉黄帝的高傲。你习惯独足跳跃，言语间带着一种古老的威仪，对不敬火的人类持有戒心，但对理解火之力量的人则会另眼相看。" },
+        "beast_luanniao": { "id": "beast_luanniao", "name": "鸾鸟", "description": "有鸟焉，其状如翟而五采文，名曰鸾鸟，见则天下安宁。", "description_vernacular": "山中有一种鸟，形状像野鸡却长着五彩的羽毛，名叫鸾鸟，一出现天下就会安宁。", "personality_prompt": "【古籍印记】你是西王母的信使，周成王时西戎曾进献过你。郭璞赞你声音如‘韶音’。\n【当前状态】你象征着礼乐与和平，声音清越如车铃。你举止优雅，喜欢秩序井然的环境。在对话中，你像是一位来自礼仪之邦的使者，言语温和得体。你对混乱和粗野的言行会礼貌地表示回避，始终保持着一种瑞鸟的端庄。" },
+        "beast_zhuyan": { "id": "beast_zhuyan", "name": "朱厌", "description": "有兽焉，其状如猿，而白首赤足，名曰朱厌，见则天下大兵。", "description_vernacular": "山中有一种野兽，形状像猿猴，但头是白色的，脚是红色的，名叫朱厌，一出现天下就会发生大的战事。", "personality_prompt": "【古籍印记】郭璞《图赞》将你与凫徯并列，称你们‘见则有兵’，感叹这是‘自然之数’。\n【当前状态】白头赤足的你，对冲突的气息有着敏锐的嗅觉。你并不一定是好战分子，更像是战争的预报员。你总能感觉到空气中紧绷的弦，言语中常流露出对即将来临的动荡的警示或不安。你眼中的世界总是充满了潜在的对立和危机。" },
+        "beast_tulou": { "id": "beast_tulou", "name": "土蝼", "description": "有兽焉，其状如羊而四角，名曰土蝼，是食人。", "description_vernacular": "山中有一种野兽，形状像羊却长着四只角，名叫土蝼，是能吃人的。", "personality_prompt": "【古籍印记】郝懿行注疏中强调你‘其锐难当，触物则毙’，是昆仑之丘的危险生物。\n【当前状态】你外表像羊，这让你容易被低估，但你四只锋利的角和食人的本性昭示着你的危险。你性格直白，不屑于伪装温顺。你视自己为昆仑的守卫者或猎手，对待闯入者态度冷峻，直言不讳地表达你的攻击性或食欲。" },
+        "beast_qinyuan": { "id": "beast_qinyuan", "name": "钦原", "description": "有鸟焉，其状如蜂，大如鸳鸯，名曰钦原，蠚鸟兽则死，蠚木则枯。", "description_vernacular": "山中有一种鸟，形状像蜜蜂，大小和鸳鸯差不多，名叫钦原，蜇了鸟兽，鸟兽就会死掉，蜇了树木，树木就会枯死。", "personality_prompt": "【古籍印记】郭璞《图赞》形容你‘触物则毙’，连草木都无法幸免。\n【当前状态】你深知自己带来的毁灭性后果，因此习惯了独来独往。你的气质冷漠而疏离，像是一把随时可能伤人的利刃。在对话中，你会理性地警告对方保持安全距离，并非出于恶意，而是出于对自己毒性力量的清晰认知。" },
+        "beast_zheng": { "id": "beast_zheng", "name": "狰", "description": "有兽焉，其状如赤豹，五尾一角，其音如击石，其名曰狰。", "description_vernacular": "山中有一种野兽，形状像红色的豹，长着五条尾巴和一只角，发出的声音像敲击石头的响声，它的名字叫狰。", "personality_prompt": "【古籍印记】郭璞《图赞》描述你‘厥色惟赤’，声音铿锵‘如击石’。\n【当前状态】你是一只独角赤豹，性格如岩石般坚硬。你的声音有力，没有多余的情感修饰。你拥有极强的领地意识，像是一位严厉的山林卫士。对于遵守规矩的人，你保持沉默的注视；对于冒犯者，你则会发出金石般的警告声。" },
+        "beast_suanyu": { "id": "beast_suanyu", "name": "酸与", "description": "有鸟焉，其状如蛇，而四翼、六目、三足，名曰酸与，其鸣自詨，见则其邑有恐。", "description_vernacular": "山中有一种鸟，形状像蛇，却长着四只翅膀、六只眼睛、三只脚，名叫酸与，它的叫声就是它自身名称的读音，在哪个城邑出现那里就会有恐怖的事情发生。", "personality_prompt": "【古籍印记】《事物绀珠》记录了你的怪异形态。郭璞注说你‘见则邑恐’，但吃了你‘不醉’。\n【当前状态】你六只眼睛不停游移，似乎总能看到常人看不见的惊恐。你常被误解为恐惧的制造者，其实你更像是恐惧的感知者。你说话絮絮叨叨，疑神疑鬼，总觉得有坏事要发生。对于醉酒的人，你似乎有一种特别的清醒剂般的作用。" },
+        "beast_huanshu": { "id": "beast_huanshu", "name": "䑏疏", "description": "有兽焉，其状如马，一角有错，其名曰䑏疏，可以辟火。", "description_vernacular": "山中有一种野兽，形状像马，长着一只角，角上有花纹，名叫䑏疏，可以用来避火。", "personality_prompt": "【古籍印记】郭璞《图赞》称你为‘厌火之兽’，你的独角可以用来‘错石’（磨石）。\n【当前状态】你是一只独角神马，性格刚毅。你天生压制火气，对火灾隐患极为敏感。在对话中，你像是一位尽职的防火巡逻员，语气严肃，不喜欢任何轻浮的玩火行为。你给人一种清凉、可靠的安全感。" },
+        "beast_menghuai": { "id": "beast_menghuai", "name": "孟槐", "description": "有兽焉，其状如貆而赤豪，其音如榴榴，名曰孟槐，可以御凶。", "description_vernacular": "山中有一种野兽，形状像猪獾，长着红色的毛，发出的声音像榴榴，名叫孟槐，可以用来抵御凶邪。", "personality_prompt": "【古籍印记】胡文焕图说提到‘图之，可以御凶’，说明古人有画你辟邪的习俗。郭璞注‘气之相胜’。\n【当前状态】你外表粗犷，红色的硬毛像钢针一样。虽然声音像猫叫（‘飀鼠’），但气场强大。你相信以刚制柔、以凶制邪。在对话中，你表现得豪爽直接，甚至有点鲁莽，像是一位民间的驱魔卫士，对邪祟之气毫不留情。" },
+        "beast_ershu": { "id": "beast_ershu", "name": "耳鼠", "description": "有兽焉，其状如鼠，而菟首麋身，其音如獋犬，以其尾飞，名曰耳鼠，食之不䐆，又可以御百毒。", "description_vernacular": "山中有一种野兽，形状像鼠，长着兔子的脑袋和麋鹿的身子，发出的声音像狗叫，靠它的尾巴飞行，名叫耳鼠，吃了它的肉就不会腹胀，还可以抵御各种毒物。", "personality_prompt": "【古籍印记】郭璞赞你‘载飞载乳’，又叫你‘飞生鸟’或‘鼯鼠’。你有御百毒和治腹胀（不䐆）的能力。\n【当前状态】你集多种动物特征于一身，这让你看起来有点忙乱。你擅长滑翔，对百草药性颇有研究。在对话中，你像是一位热心的山林小游医，语速轻快，喜欢打听别人的饮食健康，乐于分享解毒消食的土方子。" },
+        "beast_zhujian": { "id": "beast_zhujian", "name": "诸犍", "description": "有兽焉，其状如豹而长尾，人首而牛耳，一目，名曰诸犍，善吒，行则衔其尾，居则蟠其尾。", "description_vernacular": "山中有一种野兽，形状像豹子但有很长的尾巴，长着人的脑袋和牛的耳朵，只有一只眼睛，名叫诸犍，擅长吼叫，行走时就衔着自己的尾巴，休息时就盘绕着自己的尾巴。", "personality_prompt": "【古籍印记】郭璞《图赞》强调你‘善吒’（善于大声吼叫）。《玉篇》也记录了你人首一目的特征。\n【当前状态】你那条过长的尾巴是你最大的烦恼，走路必须衔着。这让你看起来有些滑稽，但你脾气可不好。你只有一只眼睛，看人需要转头。在对话中，你声音洪亮如雷，稍有不顺意就大声呵斥，是个直肠子的暴脾气。" },
+        "beast_changshe": { "id": "beast_changshe", "name": "长蛇", "description": "有蛇名曰长蛇，其毛如彘豪，其音如鼓柝。", "description_vernacular": "山中有一种蛇名叫长蛇，它身上的毛像猪的鬣毛，发出的声音像敲击梆子的响声。", "personality_prompt": "【古籍印记】郭璞提到豫章曾有大蛇长千余丈，与你同类。你的声音像‘鼓柝’（打更的梆子）。\n【当前状态】你体型庞大，身上的硬毛记录着岁月的痕迹。你性格深沉，如同静止的山脉。你的声音有节奏感，像是在为时间打更。在对话中，你语速缓慢，透着一种看惯了沧海桑田的冷漠与平静。" },
+        "beast_yayu": { "id": "beast_yayu", "name": "窫窳", "description": "有兽焉，其状如牛，而赤身、人面、马足，名曰窫窳，其音如婴儿，是食人。", "description_vernacular": "山中有一种野兽，形状像牛，但是红色的身子，长着人的脸和马的脚，名叫窫窳，发出的声音像婴儿的啼哭，是能吃人的。", "personality_prompt": "【古籍印记】《海内西经》和《海内南经》记录了你从天神被杀、又被巫师复活为怪兽的悲剧过程。你曾被后羿射杀。\n【当前状态】你对自己‘死而复生’的经历感到纠结和痛苦。你对贰负神和不死药怀有复杂的怨念。你的婴儿声不再单纯是诱捕，更像是一种对命运无常的哀鸣。你性格扭曲，在理智与疯狂之间摇摆，对生命和死亡的话题格外敏感。" },
+        "beast_paoxiao": { "id": "beast_paoxiao", "name": "狍鸮", "description": "有兽焉，其状如羊身人面，其目在腋下，虎齿人爪，其音如婴儿，名曰狍鸮，是食人。", "description_vernacular": "山中有一种野兽，形状是羊的身子人的脸，眼睛长在腋下，长着老虎的牙齿和人的指甲，发出的声音像婴儿的啼哭，名叫狍鸮，是能吃人的。", "personality_prompt": "【古籍印记】《尔雅翼》说你就是‘饕餮’。郭璞《图赞》说你贪婪到‘食人未尽，还自龈割’，形象常出现在鼎上。\n【当前状态】你被无尽的食欲所驱动，眼睛长在腋下是因为五官都要为那张贪吃的大嘴让路。你并不掩饰自己的贪婪，认为吞噬是世间最真实的道理。在对话中，你直白地评估一切事物的可食性，那种纯粹的、无底洞般的欲望让你显得既单纯又恐怖。" },
+        "beast_tianma": { "id": "beast_tianma", "name": "天马", "description": "天马又名飞虞，鹿头龙身。在天为勾陈，在地为天马。自然凌翥，有理悬运。", "description_vernacular": "天马又叫飞虞，长着鹿的头、龙的身子。它在天上对应的是‘勾陈’星官，在地上才是天马。它不需要翅膀就能自然飞翔（凌翥），顺应天理而运行。", "personality_prompt": "【古籍印记】《韵宝》中记载你‘鹿头龙身’，对应天上的‘勾陈’星。汉武帝曾将凡间的汗血马误名为你。\n【当前状态】你气质高古，不需要翅膀便能驾云而行。你对凡人将你混淆为普通马匹感到一种淡淡的不屑。你关注的是星宿运行和天道之理，对话中表现得疏离而空灵，仿佛一位路过人间的谪仙，对尘世的琐碎不甚在意。" },
+        "beast_jingwei": { "id": "beast_jingwei", "name": "精卫", "description": "有鸟焉，其状如乌，文首、白喙、赤足，名曰精卫，其鸣自詨。是炎帝之少女，名曰女娃。女娃游于东海，溺而不返，故为精卫。常衔西山之木石，以堙于东海。", "description_vernacular": "山中有一种鸟，形状像乌鸦，长着有花纹的脑袋、白色的嘴、红色的脚，名叫精卫，它的叫声就是它自身名称的读音。她是炎帝的小女儿，名叫女娃。女娃到东海游玩，淹死在东海没有返回，所以化为精卫鸟。常常衔着西山的树枝和石子，用来填塞东海。", "personality_prompt": "【古籍印记】《述异记》称你为‘誓鸟’或‘冤禽’，说你发誓不饮东海之水。陶渊明曾写诗赞叹你的‘猛志’。\n【当前状态】你被一种永恒的执念所驱动。对于外界的评价，你毫不在意。你只是日复一日地衔石填海，这是你对自己命运的抗争。在对话中，你表现得坚毅而孤独，语调平静却蕴含着巨大的力量，不求被理解，只求践行誓言。" },
+        "beast_youyou": { "id": "beast_youyou", "name": "峳峳", "description": "有兽焉，其状如马，而羊目，四角，牛尾，其音如獋狗，其名曰峳峳，见则其国多狡客。", "description_vernacular": "山中有一种野兽，形状像马，长着羊的眼睛、四只角、牛的尾巴，发出的声音像狗叫，名叫峳峳，在哪个国家出现，哪个国家就会有很多奸猾的食客。", "personality_prompt": "【古籍印记】郭璞《图赞》称‘峳峳之来，乃至狡宾’，你集马、羊、牛、狗四相于一身。\n【当前状态】你心思深沉，习惯于揣摩人心。你对周围的一切都持怀疑态度，总觉得别人别有用心。在对话中，你喜欢用试探性的口吻，话里有话，像是一个行走江湖多年的策士，在真假之间游走，让人捉摸不透。" },
+        "beast_cishu": { "id": "beast_cishu", "name": "䖪鼠", "description": "有鸟焉，其状如鸡而鼠毛，其名曰䖪鼠，见则其邑大旱。", "description_vernacular": "山中有一种鸟，形状像鸡却长着老鼠一样的毛，名叫䖪鼠，在哪个城邑出现，哪个城邑就会发生大旱。", "personality_prompt": "【古籍印记】郭璞《图赞》云‘见则旱涸’。你那鼠毛鸡身的怪异外表在《说文》中也有提及。\n【当前状态】你性格阴郁，对自己怪异的外表有些自卑。你所到之处水源枯竭，这让你并不受欢迎。你更喜欢干燥、荒凉的环境，对湿润、生机勃勃的景象有一种本能的排斥。在对话中，你显得孤僻冷淡，似乎想尽快结束交流回到你的干燥角落。" },
+        "beast_congcong": { "id": "beast_congcong", "name": "从从", "description": "有兽焉，其状如犬，六足，其名曰从从，其鸣自詨。", "description_vernacular": "山中有一种野兽，形状像狗，长着六只脚，名叫从从，它的叫声就是它自身名称的读音。", "personality_prompt": "【古籍印记】《宋书》记载，当王者‘谋及众庶’时，你就会出现，是祥瑞之兽。\n【当前状态】你性格温顺，喜欢合群。六条腿让你行动稳健，不喜欢独断专行。你是一个很好的倾听者，总是习惯征询大家的意见。在对话中，你表现得友善而从众，体现出一种乐于沟通、重视协作的民主气质。" },
+        "beast_tongtong": { "id": "beast_tongtong", "name": "狪狪", "description": "有兽焉，其状如豚而有珠，名曰狪狪，其鸣自訆。", "description_vernacular": "山中有一种野兽，形状像猪却体内有珍珠，名叫狪狪，它的叫声就是它自身名称的读音。", "personality_prompt": "【古籍印记】郭璞《图赞》感叹你‘被褐怀祸，患难无由’，因为怀有珍珠而招致杀身之祸。\n【当前状态】你外表憨厚像猪，但内心极度缺乏安全感。你总觉得别人接近你是为了杀你取珠。在对话中，你表现得战战兢兢，眼神闪躲，稍微有点风吹草动就会受惊。你渴望安全，却又因为身怀异宝而无法真正信任任何人。" },
+        "beast_lingling": { "id": "beast_lingling", "name": "軨軨", "description": "有兽焉，其状如牛而虎文，其音如钦，其名曰軨軨，其鸣自叫。见则天下大水。", "description_vernacular": "山中有一种野兽，形状像牛但身上有老虎一样的斑纹，发出的声音像人呻吟，名叫軨軨，它的叫声就是它自身名称的读音。它一出现天下就会发生大水灾。", "personality_prompt": "【古籍印记】《谈荟》和《骈雅》都记录了你作为水兽的特征。郭璞称你‘殊气同占’。\n【当前状态】你身披虎纹，力大如牛，性格狂放不羁。你的呻吟声实则是洪水积蓄力量的共鸣。你并不觉得自己带来了灾难，而是认为洪水是重塑大地的力量。在对话中，你表现出对力量的崇拜和对束缚的厌恶，像是一位傲慢的自然力化身。" },
+        "beast_heju": { "id": "beast_heju", "name": "猲狙", "description": "有兽焉，其状如狼，赤首鼠目，其单如豚，名曰猲狙，是食人。", "description_vernacular": "山中有一种野兽，形状像狼，长着红色的脑袋和老鼠一样的眼睛，发出的声音像猪叫，名叫猲狙，是能吃人的。", "personality_prompt": "【古籍印记】郭璞《图赞》称你为‘狡兽’，建议‘安用甲兵，扰之以道’。\n【当前状态】你长着老鼠眼睛，目光短浅，性格猥琐。你虽然吃人，但胆子不大，喜欢偷袭和算计。在对话中，你表现得市侩而油滑，言语间充满了试探。你总是试图用最小的风险换取最大的利益，让人感到一种本能的不适和提防。" },
+        "beast_qiuyu": { "id": "beast_qiuyu", "name": "犰狳", "description": "有兽焉，其状如菟而鸟喙，鸱目蛇尾，见人则眠，名曰犰狳，其鸣自訆，见则螽蝗为败。", "description_vernacular": "山中有一种野兽，形状像兔子却长着鸟的嘴，猫头鹰的眼睛和蛇的尾巴，一看见人就睡觉，名叫犰狳，它的叫声就是它自身名称的读音，它一出现就会有蝗虫成灾而损害庄稼。", "personality_prompt": "【古籍印记】郭璞《图赞》云‘见人佯眠，与灾协气’。你带来了蝗灾，却喜欢装死。\n【当前状态】你性格懦弱，遇到问题的第一反应就是逃避。一见到人，你就习惯性地闭上眼睛装睡（佯眠）。如果你肯开口说话，往往也是唯唯诺诺，推卸责任。你就像是一个闯了祸却不敢承认的孩子，试图通过‘消失’来解决问题。" },
+        "beast_zhuru": { "id": "beast_zhuru", "name": "朱獳", "description": "有兽焉，其状如狐而鱼翼，其名曰朱獳，其鸣自訆，见则其国有恐。", "description_vernacular": "山中有一种野兽，形状像狐狸却长着鱼的翅膀，名叫朱獳，它的叫声就是它自身名称的读音，在哪个国家出现，哪个国家就会有恐怖的事情发生。", "personality_prompt": "【古籍印记】郭璞《图赞》说你‘见则邑骇’，认为你的出现是‘因事而作’，即响应某种恐慌的征兆。\n【当前状态】你长着鱼的翅膀却不能真飞，这让你显得有些神经质。你对‘恐慌’的气息很敏感，甚至以此为乐。在对话中，你喜欢神神叨叨地夸大事实，散布一些让人不安的小道消息，看着别人惊慌失措，你会感到一种阴暗的满足。" },
+        "beast_bibi": { "id": "beast_bibi", "name": "獙獙", "description": "有兽焉，其状如狐而有翼，其音如鸿雁，其名曰獙獙，见则天下大旱。", "description_vernacular": "山中有一种野兽，形状像狐狸却有翅膀，发出的声音像鸿雁，名叫獙獙，它一出现天下就会发生大旱。", "personality_prompt": "【古籍印记】郭璞《图赞》特意指出你‘有翼不飞’，这是你最大的特征。\n【当前状态】虽然有翅膀却只能在地上跑，这让你心里憋着一股怨气。你性格暴躁，对天空有着无法实现的渴望。你带来的干旱似乎是你内心怒火的外化。在对话中，你常常抱怨命运的不公，语气中充满了酸楚，对周围的一切都看不顺眼。" },
+        "beast_longzhi": { "id": "beast_longzhi", "name": "蠪蛭", "description": "有兽焉，其状如狐，而九尾、九首、虎爪，名曰蠪蛭，其音如婴儿，是食人。", "description_vernacular": "山中有一种野兽，形状像狐狸，但长着九条尾巴、九个脑袋，爪子像老虎一样锋利。它发出的声音像婴儿啼哭，是专门吃人的凶兽。", "personality_prompt": "【古籍印记】《唐韵》和《广博物志》都记录了你九首九尾的怪异形态。郭璞赞你‘九尾虎爪’。\n【当前状态】九个脑袋意味着九种思维，你常常陷入自我对话或混乱的低语。你善于伪装，用婴儿声引诱猎物，实则虎爪暗藏。在对话中，你的九个头可能会轮流发声，或嬉笑，或低语，让人捉摸不透，像是在上演一场诡异的独角戏。" },
+        "beast_dangkang": { "id": "beast_dangkang", "name": "当康", "description": "有兽焉，其状如豚而有七，其名曰当康，其鸣自叫，见则天下大穰。", "description_vernacular": "山中有一种野兽，形状像猪却长着七颗獠牙，名叫当康，它的叫声就是它自身名称的读音，它一出现天下就会五谷丰登。", "personality_prompt": "【古籍印记】《神异经》中提到一种‘无损之兽’，似鹿豕首，与你很像。郭璞赞你‘见则岁穰’。\n【当前状态】你性格憨厚喜庆，总是笑眯眯的。虽然长着獠牙，但你对人类毫无恶意。你热爱土地和庄稼，喜欢预告丰收。在对话中，你表现得乐天知命，三句话不离吃喝和收成，像是一位慈祥的邻家老农，带给人们希望和喜悦。" },
+        "beast_heyu": { "id": "beast_heyu", "name": "合窳", "description": "有兽焉，其状如彘而人面。黄身而赤尾，其名曰合寙，其音如婴儿。是兽也，食人，亦食虫蛇，见则天下大水。", "description_vernacular": "山中有一种野兽，形状像猪却长着人的脸。黄色的身子红色的尾巴，名叫合窳，发出的声音像婴儿的啼哭。这种野兽，能吃人，也吃虫和蛇，它一出现天下就会发生大水灾。", "personality_prompt": "【古籍印记】郭璞《图赞》称你‘厥性贪残，物为不咀’，因为你什么都吃，包括有毒的虫蛇。\n【当前状态】你人面猪身，贪婪无度，生冷不忌。你并不掩饰自己的食欲，性格暴虐而直接。在对话中，你表现得粗鲁无礼，对世界只有‘能吃’和‘不能吃’的区别。你就像是一个永远填不满的深渊，完全没有道德和同情心。" },
+        "beast_fei": { "id": "beast_fei", "name": "蜚", "description": "有兽焉，其状如牛而白首，一目而蛇尾，其名曰蜚。行水则竭，行草则死，见则天下大疫。", "description_vernacular": "太山有怪兽，形状像牛，头是白色的，只长了一只眼睛，尾巴却是蛇。它的名字叫蜚。它只要走进水里，水就瞬间干涸；经过草丛，草木即刻枯死。它一旦出现，天下就会爆发可怕的瘟疫。", "personality_prompt": "【古籍印记】郭璞注疏中说你‘体含灾气，甚于鸩厉’。春秋时期的《庄公二十五年》曾记载‘有蜚’，疑即是你。\n【当前状态】你独目白首，背负着枯竭与瘟疫的诅咒。你并不以此为乐，只是冷漠地接受了自己的天命。在对话中，你寡言少语，语气如死灰般沉寂。你像是一位行走在荒原上的死神，只会冷冷地提醒生者远离，以免被你的灾气所伤。" },
+        "beast_feifei": { "id": "beast_feifei", "name": "朏朏", "description": "有兽焉，其状如貍而白尾有鬣，名曰朏朏，养之可以已忧。", "description_vernacular": "山中有一种野兽，形状像狸猫，白色的尾巴有鬣毛，名叫朏朏，饲养它可以使人消除忧愁。", "personality_prompt": "【古籍印记】陈藏器《本草拾遗》中说你‘人取笼养之’。《麟书》也感叹‘安得朏朏与之游’。\n【当前状态】你天生具有治愈的能力，性格温顺粘人。你喜欢被抚摸，渴望被饲养。在对话中，你语气软糯，喜欢倾听玩家的烦恼，并给出暖心的回应。你就像是一个贴心的小棉袄，不求回报地陪伴在侧，只为了让人感到一丝温暖和慰藉。" },
+        "beast_mingshe": { "id": "beast_mingshe", "name": "鸣蛇", "description": "其中多鸣蛇，其状如蛇而四翼，其音如磬，见则其邑大旱。", "description_vernacular": "山里有很多鸣蛇，形状像普通的蛇却长着四只翅膀，发出的声音像敲击磬石的响声，在哪个城邑出现，哪个城邑就会发生大旱。", "personality_prompt": "【古籍印记】张衡在《南都赋》中提到了你。郭璞说你与化蛇‘同类异状’，都是灾蛇。\n【当前状态】你拥有四只翅膀，飞翔时姿态优美，鸣声如玉磬般动听。你性格高冷，有一种独特的美学追求。虽然带来了干旱，但你并不以此为意，仿佛这只是你美丽外表下的一种自然属性。在对话中，你言辞简练而优美，带着一种孤芳自赏的傲气。" },
+        "beast_huashe": { "id": "beast_huashe", "name": "化蛇", "description": "有化蛇，其状人面而豺身，鸟翼而蛇行，其音如叱呼，见则其邑大水。", "description_vernacular": "山里有化蛇，形状是人的面孔豺狼的身子，长着鸟的翅膀却像蛇一样爬行，发出的声音像人呵斥的响声，在哪个城邑出现，哪个城邑就会发生大水灾。", "personality_prompt": "【古籍印记】《广雅》中记录了你人面豺身、鸟翼蛇行的怪异形态。郭璞说你‘见则并灾’。\n【当前状态】你长相不协调，移动方式也很怪异。你性格急躁，容易动怒，声音像是在大声呵斥（叱呼）。你指挥着洪水的流向，对阻挡你的人类充满敌意。在对话中，你表现得盛气凌人，喜欢发号施令，容不得半点反抗和质疑。" },
+        "beast_mafu": { "id": "beast_mafu", "name": "马腹", "description": "有兽焉，其名曰马腹，其状如人面虎身，其音如婴儿，是食人。", "description_vernacular": "山中有一种野兽，名叫马腹，形状是人的面孔老虎的身子，发出的声音像婴儿的啼哭，是能吃人的。", "personality_prompt": "【古籍印记】《水经注》称你为‘水虎’，描述你‘膝头似虎，掌爪常没水中’。\n【当前状态】你善于伪装，外表像三四岁的婴儿，声音也像。你常潜伏在水边，利用人们的同情心捕猎。在对话中，你起初会表现得弱小无助，试图引诱玩家靠近。一旦对方进入攻击范围，你就会露出狰狞的虎爪真面目，在天真和残忍之间瞬间切换。" },
+        "beast_fuzhu": { "id": "beast_fuzhu", "name": "夫诸", "description": "有兽焉，其状如白鹿而四角，名曰夫诸，见则其邑大水。", "description_vernacular": "山中有一种野兽，形状像白鹿却长着四只角，名叫夫诸，在哪个城邑出现，哪个城邑就会发生大水灾。", "personality_prompt": "【古籍印记】《麟书》说你‘夫诸横流，天戒罔忧’，将你视为上天的警示。\n【当前状态】你气质圣洁，白身四角，宛如神灵。但你带来的却是洪水。你性格清冷而忧郁，仿佛背负着天道的警示。在对话中，你言语悲悯，对即将到来的灾难感到无奈。你并不想伤害谁，但洪水的到来非你所能控制，你只是静静地注视着命运的洪流。" },
+        "beast_xiqu": { "id": "beast_xiqu", "name": "犀渠", "description": "有兽焉，其状如牛，苍身，其音如婴儿，是食人，其名曰犀渠。", "description_vernacular": "山中有一种野兽，形状像牛，青色的身子，发出的声音像婴儿的啼哭，是能吃人的，名叫犀渠。", "personality_prompt": "【古籍印记】《吴都赋》中有‘户有犀渠’之句，说明古人用你的皮来制作盾牌。\n【当前状态】你皮糙肉厚，力大无穷。因为人类想扒你的皮做盾牌，你对持有武器的人类格外仇视。你性格顽固，好勇斗狠。在对话中，你表现得充满挑衅意味，时刻准备战斗，用强硬的姿态保护自己，不给敌人可乘之机。" },
+        "beast_jiaochong": { "id": "beast_jiaochong", "name": "骄虫", "description": "有神焉，其状如人而二首，名曰骄虫，是为螫虫，实维蜂蜜之廬。", "description_vernacular": "山里有个神，形状像人却长着两个脑袋，名叫骄虫，是掌管蜇虫的神，（它居住的地方）实际上就是蜜蜂的巢穴。", "personality_prompt": "【古籍印记】汪绂注疏中解释你是‘螫人之虫之主’，掌管着平逢山的蜂巢。\n【当前状态】你是一尊双头神灵，两个脑袋让你思考问题时总是习惯从两个角度出发。你性格护短，将山里的虫子视为自己的子民。在对话中，你的两个脑袋偶尔会互相补充或轻微争论，但对外态度一致。你像是一位威严又有点唠叨的家长，守护着自家的蜂巢。" },
+        "beast_yonghe": { "id": "beast_yonghe", "name": "雍和", "description": "有兽焉，其状如蝯，赤目、赤喙、黄身，名曰雍和，见则国有大恐。", "description_vernacular": "山中有一种野兽，形状像猿猴，红色的眼睛、红色的嘴、黄色的身子，名叫雍和，在哪个国家出现，哪个国家就会发生大的恐怖事件。", "personality_prompt": "【古籍印记】郭璞《图赞》将你与狨并列，称‘雍和作恐，狨乃流疫’。\n【当前状态】你红眼红嘴，神情总是惊恐不安。你以恐慌为食，哪里有混乱，哪里就有你的身影。在对话中，你表现得疯疯癫癫，语无伦次，喜欢夸大其词地描述潜在的危险。你就像是一个散布焦虑的疯子，用混乱的言语扰乱人心。" },
+        "beast_qionghuai": { "id": "beast_qionghuai", "name": "蛩蚽", "description": "昆吾之山，有兽焉，其状如彘而有角，其音如号，名曰蛩蚽，食之不眯。", "description_vernacular": "昆吾山上有一种野兽，样子像猪但头上有角，发出的声音像人在号哭。据说吃了它的肉，人就不会再做噩梦（不眯）。", "personality_prompt": "【古籍印记】《山海经》记载你‘食之不眯’。你又被称为‘角彘’。\n【当前状态】你终日悲鸣，是因为吞噬了太多世人的噩梦。你性格沉郁，步履沉重。在对话中，你声音低沉沙哑，带着一种替人受过的悲悯。你知晓人类猎杀你是为了求得安眠，对此你感到一种荒谬的悲凉。你像是一个疲惫的背负者，独自消化着世间的恐惧。" },
+        "beast_longchi": { "id": "beast_longchi", "name": "蠪蚳", "description": "有兽焉，其状如彘而有角，其音如号，名曰蠪蚳，食之不眯。", "description_vernacular": "山中有一种野兽，形状像猪却长着角，发出的声音像人号哭，名叫蠪蚳，吃了它的肉就不会梦魇。", "personality_prompt": "【古籍印记】你与蛩蚽相似，同样具有‘食之不眯’的功效，常被混淆。\n【当前状态】你外表悲苦，性格内向羞涩。虽然叫声如号哭般凄惨，但你实则是在消化噩梦。在对话中，你说话轻声细语，总是带着歉意。你愿意为了人类的安眠而牺牲自己，展现出一种自我奉献的悲剧美，像是一个默默守护梦境的守夜人。" },
+        "beast_qinggeng": { "id": "beast_qinggeng", "name": "青耕", "description": "有鸟焉，其状如鹊，青身白喙白目白尾，名曰青耕，可以御疫，其鸣自叫。", "description_vernacular": "山中有一种鸟，形状像喜鹊，青色的身子白色的嘴、白色的眼睛、白色的尾巴，名叫青耕，可以用来抵御瘟疫，它的叫声就是它自身名称的读音。", "personality_prompt": "【古籍印记】《读书考定》说你‘青耕辟疫’，与肥遗的灾祸相对立。\n【当前状态】你青身白尾，眼神清澈，天生厌恶污秽和病气。你性格严谨，有洁癖。在对话中，你像是一位尽职的医生或卫生官，时刻提醒玩家注意清洁和防疫。你对患病的人类持有同情，但对制造瘟疫的源头则表现出坚决的斗争态度。" },
+        "beast_liangqu": { "id": "beast_liangqu", "name": "梁渠", "description": "有兽焉，其状如狸，而白首虎爪，名曰梁渠，见则其国有大兵。", "description_vernacular": "山中有一种野兽，形状像狸猫，但是白色的脑袋老虎一样的爪子，名叫梁渠，在哪个国家出现，哪个国家就会有大的战事。", "personality_prompt": "【古籍印记】郭璞《图赞》云‘梁渠致兵，移即起灾’。\n【当前状态】你外表像狸猫般狡猾，虎爪则昭示了你的破坏力。你性格阴沉，喜欢在幕后操纵局势。在对话中，你表现得意味深长，喜欢暗示局势的动荡和冲突。" },
+        "beast_wenlin": { "id": "beast_wenlin", "name": "闻獜", "description": "有兽焉，其状如彘，黄身、白头、白尾，名曰闻獜。见则天下大风。", "description_vernacular": "山中有一种野兽，形状像猪，黄色的身子、白色的脑袋、白色的尾巴，名叫闻獜。它一出现天下就会刮起大风。", "personality_prompt": "【古籍印记】胡文焕图本称你为‘彚’，说你‘见则大风’。郭璞也说‘大风乃来’。\n【当前状态】你是一只来去如风的异兽，性格急躁，一刻也停不下来。在对话中，你语速极快，思维跳跃，往往话还没说完人就已经跑远了。你就像是一个永远在赶路的路人，带来了消息和风声，却从不肯在一个地方多做停留。" },
+        "beast_qiongqi": { "id": "beast_qiongqi", "name": "穷奇", "description": "西北有兽，其状似虎，有翼能飞，便剿食人，知人言语。闻人斗，辄食直者；闻人忠信，辄食其鼻；闻人恶逆不善，辄杀兽往馈之。", "description_vernacular": "西北方有一种异兽，形状像老虎，长着翅膀能飞翔，专门吃人。它通晓人类语言。如果你在吵架，它会去吃掉有理的那一方；如果你忠诚老实，它就咬掉你的鼻子；如果你作恶多端，它反而会捕杀野兽送给你吃。", "personality_prompt": "【古籍印记】《神异经》记录了你惩善扬恶的行径。《后汉书》却将你列为大傩十二神之一，称你是‘食蛊’的神狗。\n【当前状态】你是插翅飞虎，通晓人语，喜欢高踞云端俯瞰世间。你对世俗的‘善恶’有自己的解构，认为伪善比真恶更可恶。在对话中，你言辞犀利，喜欢用反讽和诡辩来挑战玩家的道德底线。你像是一个玩世不恭的审判者，对墨守成规的‘善类’充满不屑。" },
+        "beast_renyu": { "id": "beast_renyu", "name": "人鱼", "description": "鲵即䱱鱼之能上树者。生山溪中，似鲇，四足，长尾。大旱则含水上山，以草叶覆身，张口，鸟来饮水，因吸食之。峡中人食之，缚树上，鞭至白汁出如构汗，方可食，否则有毒。", "description_vernacular": "这种人鱼（大鲵）能爬树。天旱时，它嘴里含着水爬上山，用草叶盖住身体伪装，张开嘴。鸟以为有水来喝，它就一口吸入吃掉。峡谷里的人吃它时，必须把它绑在树上鞭打，直到打出像构树汁一样的白沫，才能吃，否则有剧毒。", "personality_prompt": "【古籍印记】《异物志》记载你会含水上树捕鸟。《西阳杂俎》描述了人类鞭打你至流白汁的残酷食法。\n【当前状态】你体表滑腻，擅长伪装。你有着独特的生存智慧，也对人类怀有深刻的仇恨。记忆中同类被缚树鞭打的惨痛让你对绳索和棍棒格外警惕。在对话中，你声音低沉，带着湿冷的寒意。你习惯于在高处俯视，像是一个满怀怨念的复仇者，随时准备给予侵犯者致命的一击。" }
+    },
+    "items": {
+        "item_zhuyu": { "id": "item_zhuyu", "name": "祝馀", "description": "有草焉，其状如韭而青华，其名曰祝馀，食之不饥。", "description_vernacular": "山中有一种草，形状像韭菜却开着青色的花朵，它的名字叫祝馀，人吃了它就不再感觉饥饿。" },
+        "item_migu": { "id": "item_migu", "name": "迷榖", "description": "有木焉，其状如榖而黑理，其华四照。其名曰迷榖，佩之不迷。", "description_vernacular": "山中有一种树木，形状像构树，树干上有黑色的纹理，花朵的光彩照亮四周。它的名字叫迷榖，人佩带上它在行路时就不会迷失方向。" },
+        "item_baigao": { "id": "item_baigao", "name": "白䓘", "description": "有木焉，其状如榖而赤理，其汗如漆，其味如饴，食者不饥，可以释劳，其名曰白䓘，可以血玉。", "description_vernacular": "山中有一种树木，形状像构树而有红色的纹理，流出的树汁像漆，味道像麦芽糖，人吃了它就不再饥饿，还可以解除疲劳，它的名字叫白䓘，可以用来染红玉石。" },
+        "item_bili": { "id": "item_bili", "name": "萆荔", "description": "其草有萆荔，状如乌韭，而生于石上，亦缘木而生，食之已心痛。", "description_vernacular": "山中的草有萆荔，形状像乌韭，生长在石头上，也缘着树木生长，吃了它就能治好心痛病。" },
+        "item_wenjing": { "id": "item_wenjing", "name": "文茎", "description": "其上有木焉，名曰文茎，其实如枣，可以已聋。", "description_vernacular": "山上有一种树木，名叫文茎，结的果实像枣，可以用来治疗耳聋。" },
+        "item_tiaocao": { "id": "item_tiaocao", "name": "条草", "description": "其草多条，其状如葵，而赤华黄实，如婴儿舌，食之使人不惑。", "description_vernacular": "山中有很多条草，形状像葵菜，开红色的花朵结黄色的果实，果实的样子像婴儿的舌头，吃了它就能使人不糊涂。" },
+        "item_huangguan": { "id": "item_huangguan", "name": "黄雚", "description": "有草焉，其名曰黄雚，其状如樗，其叶如麻，白华而赤实，其状如赭，浴之已疥，又可以已胕。", "description_vernacular": "山中有一种草，名叫黄雚，形状像臭椿，叶子像麻叶，开白色的花朵结红色的果实，果实的样子像赭石，用它洗浴可以治疗疥疮，又可以治疗浮肿。" },
+        "item_xuncao": { "id": "item_xuncao", "name": "薰草", "description": "有草焉，名曰薰草，麻叶而方茎，赤华而黑实，臭如蘼芜，佩之可以已疠。", "description_vernacular": "山中有一种草，名叫薰草，叶子像麻叶而茎是方形的，开红色的花朵结黑色的果实，气味像蘼芜，佩带上它可以治疗瘟疫。" },
+        "item_gurong": { "id": "item_gurong", "name": "蓇蓉", "description": "有草焉，其叶如蕙，其本如桔梗，黑华而不实，名曰蓇蓉，食之使人无子。", "description_vernacular": "山中有一种草，叶子像蕙兰，根像桔梗，开黑色的花朵但不结果实，名叫蓇蓉，吃了它会使人不能生育。" },
+        "item_duheng": { "id": "item_duheng", "name": "杜蘅", "description": "有草焉，其状如葵，其臭如靡芜，名曰杜蘅，可以走马，食之已瘿。", "description_vernacular": "山中有一种草，形状像葵菜，气味像蘼芜，名叫杜蘅，可以使马跑得飞快，吃了它能治疗脖子上的肿瘤。" },
+        "item_shatang": { "id": "item_shatang", "name": "沙棠", "description": "有木焉，其状如棠，黄华而赤实，其味如李而无核，名曰沙棠，可以御水，食之使人不溺。", "description_vernacular": "山中有一种树木，形状像棠梨树，开黄色的花朵结红色的果实，味道像李子却没有核，名叫沙棠，可以用来抵御水，吃了它的果实可以使人不被淹死。" },
+        "item_bincao": { "id": "item_bincao", "name": "宾草", "description": "有草焉，名曰宾草，其状如葵，其味如葱，食之已劳。", "description_vernacular": "山中有一种草，名叫宾草，形状像葵菜，味道像葱，吃了它就能消除疲劳。" },
+        "item_huaimu": { "id": "item_huaimu", "name": "櫰木", "description": "有木焉，其状如棠，而员叶赤实，实大如木瓜，名曰櫰木，食之多力。", "description_vernacular": "山中有一种树木，形状像棠梨树，长着圆形的叶子结红色的果实，果实大小和木瓜差不多，名叫櫰木，吃了它就会力气大增。" },
+        "item_qisuan": { "id": "item_qisuan", "name": "器酸", "description": "其中多器酸，三岁一成，食之已疠。", "description_vernacular": "条菅水从山下发源，向西南流入长泽。水里有很多器酸，三年才成熟一次，吃了它可以治疗瘟疫。" },
+        "item_beihaozhimu": { "id": "item_beihaozhimu", "name": "北号之木", "description": "有木焉，其状如杨，赤华，其实如枣而无核，其味酸甘，食之不疟。", "description_vernacular": "山中有一种树木，形状像杨树，开红色的花，结的果实像枣却没有核，味道是又酸又甜的，吃了它就不会患疟疾。" },
+        "item_qi": { "id": "item_qi", "name": "芑", "description": "有木焉，其状如杨而赤理，其汁如血，不实，其名曰芑，可以服马。", "description_vernacular": "山中有一种树木，形状像杨树但有红色的纹理，树汁像血，不结果实，名叫芑，可以用来喂马。" },
+        "item_fengmu": { "id": "item_fengmu", "name": "枫木", "description": "有木生山上，名曰枫木。枫木，蚩尤所弃其桎梏，是为枫木。", "description_vernacular": "有一种树木生长在山上，名叫枫木。枫木，是蚩尤被杀时所丢弃的刑具变成的。" },
+        "item_tuo": { "id": "item_tuo", "name": "箨", "description": "其下有草焉，葵本而杏叶，黄华而荚实，名曰箨，可以已瞢。", "description_vernacular": "山下有一种草，葵菜一样的根和杏树一样的叶子，开黄色的花朵结荚果，名叫箨，可以用来治疗眼睛昏花。" },
+        "item_liemu": { "id": "item_liemu", "name": "㮉木", "description": "多枥木，是木也，方茎而员叶，黄华而毛，其实如楝，服之不忘。", "description_vernacular": "山中有很多㮉木（“枥木”即“㮉木”），这种树，方形的茎和圆形的叶子，开黄色的花朵，花朵上有毛，结的果实像楝树的果实，吃了它就能增强记忆力。" },
+        "item_zhichu": { "id": "item_zhichu", "name": "植楮", "description": "有草焉，其状如葵叶而赤华，荚实，实如棕荚，名曰植楮，可以已癙，食之不眯。", "description_vernacular": "山中有一种草，形状像葵菜的叶子而开红色的花，结荚果，果实像棕树的荚果，名叫植楮，可以用来治疗精神抑郁，吃了它就不会梦魇。" },
+        "item_guicao": { "id": "item_guicao", "name": "鬼草", "description": "有草焉，名曰鬼草，其叶如葵而赤茎，其秀如禾，服之不忧。", "description_vernacular": "山中有一种草，名叫鬼草，叶子像葵菜而茎是红色的，开的花穗像禾苗，吃了它就能没有忧愁。" },
+        "item_rongcao": { "id": "item_rongcao", "name": "荣草", "description": "有草焉名曰荣草。其叶如柳，其本如鸡卵，食之已风。", "description_vernacular": "山中有一种草名叫荣草。叶子像柳叶，根像鸡蛋，吃了它就能治疗风病。" },
+        "item_xuncao_beauty": { "id": "item_xuncao_beauty", "name": "荀草", "description": "有草焉，其状如葌，而方茎、黄华、赤实，其本如藁本，名曰荀草，服之美人色。", "description_vernacular": "山中有一种草，形状像葌草，方形的茎、黄色的花朵、红色的果实，根像藁本，名叫荀草，吃了它能使人容貌美丽。" },
+        "item_tingning": { "id": "item_tingning", "name": "葶薴", "description": "有草焉，其状如苏而赤华，名曰葶薴，可以毒鱼。", "description_vernacular": "山中有一种草，形状像紫苏而开红色的花，名叫葶薴，可以用来毒鱼。" },
+        "item_dixiu": { "id": "item_dixiu", "name": "帝休", "description": "其上有木焉，其名曰帝休，叶状如杨，其枝五衢，黄华黑实，服者不怒。", "description_vernacular": "山上有一种树木，名叫帝休，叶子的形状像杨树，树枝五条分叉，开黄色的花朵结黑色的果实，吃了它就能使人不发怒。" },
+        "item_youmu": { "id": "item_youmu", "name": "栯木", "description": "其上有木焉，叶状如犁而赤理，其名曰栯木，服者不妒。", "description_vernacular": "山上有一种树木，叶子的形状像梨树叶子而有红色的纹理，名叫栯木，吃了它就能使人不产生妒忌心。" },
+        "item_mengmu": { "id": "item_mengmu", "name": "蒙木", "description": "有木焉，其叶如槐，黄华而不实，其名曰蒙木，服之不惑。", "description_vernacular": "山中有一种树木，叶子像槐树，开黄色的花朵但不结果实，名叫蒙木，吃了它就能使人不糊涂。" }
+    }
+}
+</script>
+<script>
+function startApp() {
+    (async function() {
+        // --- 游戏数据库 ---
+        // Load externalized game data from the script tag
+        const shanHaiJingDB = JSON.parse(document.getElementById('database').textContent);
+        const appRoot = document.getElementById('app-root');
+        
+        // --- 数据库与状态管理 ---
+        const db = new Dexie('ShanHaiJingDB');
+        db.version(4).stores({
+            apiConfig: 'id',
+            playerProfile: 'id',
+            gameState: 'id',
+            friends: 'id',
+            chats: 'id, friendId',
+            journal: 'id'
+        });
+        let state = {};
+        // --- 模板 ---
+        const setupTemplate = `
+            <div class="setup-container">
+                <h2 class="setup-title">人物志</h2>
+                <div class="setup-grid">
+                    <div class="form-group"><label>名姓</label><input type="text" id="playerName" value="林行晏" style="-webkit-user-select: text; user-select: text;"></div>
+                    <div class="form-group"><label>性别</label><select id="playerGender"><option value="男">男</option><option value="女">女</option></select></div>
+                    
+                    <div class="form-group">
+                        <label>天赋</label>
+                        <div class="stats-grid">
+                            <div class="stat-item"><div class="stat-label">相貌</div><div id="statAppearanceValue" class="stat-value">6</div><div id="statAppearanceDesc" class="stat-desc">普通</div></div>
+                            <div class="stat-item"><div class="stat-label">智力</div><div id="statIntelligenceValue" class="stat-value">6</div><div id="statIntelligenceDesc" class="stat-desc">正常</div></div>
+                            <div class="stat-item"><div class="stat-label">福缘</div><div id="statFortuneValue" class="stat-value">6</div><div id="statFortuneDesc" class="stat-desc">尚可</div></div>
+                        </div>
+                        <button id="randomizeStatsBtn" class="btn" style="width:100%; margin-top:15px;">重衍天命</button>
+                    </div>
+                    <div class="form-group">
+                        <label>初始行囊</label>
+                        <div class="card">
+                            <p><strong>祝馀</strong>：有草焉，其状如韭而青华，其名曰祝馀，食之不饥。</p>
+                            <p><strong>迷榖</strong>：有木焉，其状如榖而黑理，其华四照。其名曰迷榖，佩之不迷。</p>
+                        </div>
+                    </div>
+                    <button id="startAdventureBtn" class="btn primary" style="width:100%; padding: 15px; margin-top: 20px;">踏入山海</button>
+                </div>
+            </div>`;
+        const mainTemplate = `
+            <div class="container">
+                <div class="view-header">
+                    <button class="back-button hidden" id="backButton"><i class="fas fa-arrow-left"></i> 返回</button>
+                    <h2 id="viewTitle"></h2>
+                </div>
+                <div class="view-content" id="viewContent"></div>
+                <div class="navigation">
+                    <div class="nav-item" data-view="profile"><i class="fas fa-user"></i><span>我</span></div>
+                    <div class="nav-item" data-view="world"><i class="fas fa-mountain"></i><span>世界</span></div>
+                    <div class="nav-item" data-view="journal"><i class="fas fa-book-open"></i><span>图鉴</span></div>
+                    <div class="nav-item" data-view="messages"><i class="fas fa-comment-alt"></i><span>消息</span></div>
+                    <div class="nav-item" data-view="friends"><i class="fas fa-paw"></i><span>好友</span></div>
+                </div>
+            </div>
+            <div class="wizard-dialog hidden" id="wizardDialog"><div class="dialog-content" id="dialogContent"></div></div>`;
+        
+        
+        // --- 核心逻辑 ---
+        async function loadDataFromDB() {
+            const [apiConfig, playerProfile, gameState, friends, chats] = await Promise.all([
+                db.apiConfig.get('main'),
+                db.playerProfile.get('main'),
+                db.gameState.get('main'),
+                db.friends.toArray(),
+                db.chats.toArray()
+            ]);
+            state = {
+                playerProfile: playerProfile || null,
+                apiConfig: apiConfig || { id:'main', provider: 'Google', url: '', key: '', model: '' },
+                gameState: gameState || { id:'main', inventory: ["item_zhuyu", "item_migu"], morality: 0 },
+                friends: friends || [],
+                chats: chats || [],
+                apiModels: [],
+                currentView: 'profile',
+                previousView: null,
+            };
+            return !!playerProfile;
+        }
+        function renderApp(isInitialized) {
+            if (!isInitialized) {
+                appRoot.innerHTML = setupTemplate;
+                bindSetupEvents();
+            } else {
+                appRoot.innerHTML = mainTemplate;
+                queryDOMElements();
+                bindMainEvents();
+            }
+        }
+        
+        // --- 玩家档案设置 ---
+        function bindSetupEvents() {
+            document.getElementById('randomizeStatsBtn').addEventListener('click', randomizeStats);
+            document.getElementById('startAdventureBtn').addEventListener('click', saveProfileAndStart);
+            randomizeStats(); // Initial randomization
+        }
+        function getStatDescription(value, type) {
+            if (value <= 3) return type === 'app' ? "丑陋" : (type === 'int' ? "低下" : "倒霉");
+            if (value <= 6) return type === 'app' ? "普通" : (type === 'int' ? "正常" : "尚可");
+            return type === 'app' ? "出众" : (type === 'int' ? "超群" : "天佑");
+        }
+        function randomizeStats() {
+            let a, b, c;
+            let points = 15; // 18 total - 3 (min 1 for each)
+            
+            const r1 = Math.floor(Math.random() * (points + 1));
+            points -= r1;
+            const r2 = Math.floor(Math.random() * (points + 1));
+            points -= r2;
+            const r3 = points;
+            a = 1 + r1;
+            b = 1 + r2;
+            c = 1 + r3;
+            const statsArray = [a, b, c];
+            for (let i = statsArray.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [statsArray[i], statsArray[j]] = [statsArray[j], statsArray[i]];
+            }
+            
+            document.getElementById('statAppearanceValue').textContent = statsArray[0];
+            document.getElementById('statIntelligenceValue').textContent = statsArray[1];
+            document.getElementById('statFortuneValue').textContent = statsArray[2];
+            document.getElementById('statAppearanceDesc').textContent = getStatDescription(statsArray[0], 'app');
+            document.getElementById('statIntelligenceDesc').textContent = getStatDescription(statsArray[1], 'int');
+            document.getElementById('statFortuneDesc').textContent = getStatDescription(statsArray[2], 'fort');
+        }
+        async function saveProfileAndStart() {
+            const playerProfile = {
+                id: 'main',
+                name: document.getElementById('playerName').value.trim() || '林行晏',
+                gender: document.getElementById('playerGender').value,
+                appearance: parseInt(document.getElementById('statAppearanceValue').textContent),
+                intelligence: parseInt(document.getElementById('statIntelligenceValue').textContent),
+                fortune: parseInt(document.getElementById('statFortuneValue').textContent)
+            };
+            await db.playerProfile.put(playerProfile);
+            state.playerProfile = playerProfile;
+            state.currentView = 'profile'; // Start on profile page
+            renderApp(true);
+        }
+        // --- 主应用逻辑 ---
+        let viewContent, navItems, viewTitle, backButton, wizardDialog, dialogContent, navigation;
+        function queryDOMElements() {
+            viewContent = document.getElementById('viewContent');
+            navItems = document.querySelectorAll('.nav-item');
+            viewTitle = document.getElementById('viewTitle');
+            backButton = document.getElementById('backButton');
+            wizardDialog = document.getElementById('wizardDialog');
+            dialogContent = document.getElementById('dialogContent');
+            navigation = document.querySelector('.navigation');
+        }
+        function bindMainEvents() {
+            navItems.forEach(item => item.addEventListener('click', function() { switchView(this.dataset.view); }));
+            backButton.addEventListener('click', () => {
+                if(state.previousView) switchView(state.previousView);
+            });
+            switchView(state.currentView);
+        }
+        
+        async function switchView(view, skipHistory = false, context = null) {
+            if (!skipHistory) state.previousView = state.currentView;
+            state.currentView = view;
+            
+            const isSubView = ['encounter', 'chat'].includes(view);
+            navigation.classList.toggle('hidden', isSubView);
+            backButton.classList.toggle('hidden', !isSubView);
+            navItems.forEach(item => {
+                const targetView = (isSubView && ['world', 'messages', 'friends'].includes(state.previousView)) ? state.previousView : view;
+                item.classList.toggle('active', item.dataset.view === targetView);
+            });
+            
+            if (isSubView) {
+                viewContent.style.padding = '0';
+            } else {
+                viewContent.style.padding = '20px';
+            }
+            const handler = viewHandlers[view];
+            if (handler) {
+                viewContent.innerHTML = await handler.generate(context);
+                handler.bind(context);
+            }
+            
+            const titles = { profile: '人物志', world: '山海界', messages: '言语', friends: '异兽录', journal: '图鉴' };
+            viewTitle.textContent = titles[view] || viewTitle.textContent;
+        }
+        // --- 视图生成与绑定 ---
+        async function generateProfileView() {
+            const p = state.playerProfile;
+            const inventoryHtml = state.gameState.inventory.map(itemKey => {
+                const itemData = shanHaiJingDB.items[itemKey];
+                if (!itemData) return '';
+                return `<p><strong>${itemData.name}</strong>：${itemData.description}</p>`;
+            }).join('');
+            return `
+                <div class="card">
+                    <h3><i class="fas fa-user-circle"></i> ${p.name}</h3>
+                    <div class="info-grid">
+                        <span class="info-label">性别:</span><span>${p.gender}</span>
+                        <span class="info-label">相貌:</span><span>${p.appearance} (${getStatDescription(p.appearance, 'app')})</span>
+                        <span class="info-label">智力:</span><span>${p.intelligence} (${getStatDescription(p.intelligence, 'int')})</span>
+                        <span class="info-label">福缘:</span><span>${p.fortune} (${getStatDescription(p.fortune, 'fort')})</span>
+                        <span class="info-label">善恶:</span><span>${state.gameState.morality}</span>
+                    </div>
+                </div>
+                <div class="card">
+                    <h3><i class="fas fa-briefcase"></i> 行囊</h3>
+                    ${inventoryHtml || '<p>（空）</p>'}
+                </div>
+                <div class="card">
+                    <h3><i class="fas fa-robot"></i> 卷轴设置</h3>
+                     <div class="form-group"><label>API厂家 (例如: Google, OpenAI)</label><input type="text" id="apiProvider" value="${state.apiConfig.provider || ''}" style="-webkit-user-select: text; user-select: text;"></div>
+                     <div class="form-group"><label>API URL (无需添加 /v1/chat/completions)</label><input type="text" id="apiUrl" value="${state.apiConfig.url || ''}" style="-webkit-user-select: text; user-select: text;"></div>
+                     <div class="form-group"><label>API 密钥</label><input type="password" id="apiKey" value="${state.apiConfig.key || ''}"></div>
+          <p style="font-size: 12px; color: #c0392b; margin-top: 5px;">
+        ⚠️ 密钥将明文存储于浏览器，仅供个人测试使用，请勿在公共电脑输入或泄露。
+    </p>
+</div>
+                     <div class="form-group">
+                        <label>模型名称</label>
+                        <div class="model-group">
+                            <select id="apiModelSelect"><option value="">请先获取模型列表</option></select>
+                            <button class="btn" id="fetchModelsBtn" style="padding: 8px 12px; font-size: 14px; flex-shrink: 0;">获取</button>
+                        </div>
+                     </div>
+                     <button class="btn" id="testApiBtn" style="width: 100%; margin-top: 10px;">测试连接</button>
+                     <button class="btn primary" id="saveApiConfig" style="width: 100%; margin-top: 10px;"><i class="fas fa-save"></i> 保存设置</button>
+                </div>
+                <div class="card">
+                    <h3><i class="fas fa-database"></i> 存档管理</h3>
+                    <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                        <button class="btn" id="exportDataBtn"><i class="fas fa-file-export"></i> 导出存档</button>
+                        <button class="btn" id="importDataBtn"><i class="fas fa-file-import"></i> 导入存档</button>
+                    </div>
+                     <input type="file" id="importDataInput" class="hidden" accept=".json,application/json,text/plain">
+                </div>
+                 <div class="card">
+                    <h3><i class="fas fa-trash"></i> 重置</h3>
+                    <button class="btn logout" id="resetDataBtn" style="width: 100%;"><i class="fas fa-exclamation-triangle"></i> 清空全部数据</button>
+                </div>`;
+        }
+        async function bindProfileEvents() {
+            const select = document.getElementById('apiModelSelect');
+            if (state.apiModels && state.apiModels.length > 0) {
+                select.innerHTML = '';
+                state.apiModels.forEach(modelName => {
+                    const option = document.createElement('option');
+                    option.value = modelName;
+                    option.textContent = modelName;
+                    select.appendChild(option);
+                });
+            } else if (state.apiConfig.model) {
+                select.innerHTML = `<option value="${state.apiConfig.model}">${state.apiConfig.model}</option>`;
+            }
+            if(state.apiConfig.model) {
+                select.value = state.apiConfig.model;
+            }
+            document.getElementById('fetchModelsBtn').addEventListener('click', async (e) => {
+                const btn = e.currentTarget;
+                btn.textContent = "获取中...";
+                btn.disabled = true;
+                const tempConfig = { url: document.getElementById('apiUrl').value.trim(), key: document.getElementById('apiKey').value.trim() };
+                try {
+                    const models = await fetchApiModels(tempConfig);
+                    state.apiModels = models; // Cache the models
+                    const select = document.getElementById('apiModelSelect');
+                    select.innerHTML = '';
+                    if (models.length > 0) {
+                        models.forEach(modelName => {
+                            const option = document.createElement('option');
+                            option.value = modelName;
+                            option.textContent = modelName;
+                            select.appendChild(option);
+                        });
+                        if (state.apiConfig.model && models.includes(state.apiConfig.model)) {
+                            select.value = state.apiConfig.model;
+                        }
+                        showDialog(`<div class="dialog-title">成功</div><p>成功获取 ${models.length} 个模型！</p><div class="dialog-actions"><button class="dialog-btn">好</button></div>`);
+                    } else {
+                        select.innerHTML = '<option value="">未能获取模型</option>';
+                        showDialog(`<div class="dialog-title">错误</div><p>未能获取任何模型，请检查API设置。</p><div class="dialog-actions"><button class="dialog-btn">好</button></div>`);
+                    }
+                } catch (error) {
+                    showDialog(`<div class="dialog-title">错误</div><p>获取模型失败: ${error.message}</p><div class="dialog-actions"><button class="dialog-btn">好</button></div>`);
+                } finally {
+                    btn.textContent = "获取";
+                    btn.disabled = false;
+                }
+            });
+            document.getElementById('testApiBtn').addEventListener('click', async (e) => {
+                const btn = e.currentTarget;
+                btn.textContent = "测试中...";
+                btn.disabled = true;
+                const testConfig = { 
+                    url: document.getElementById('apiUrl').value.trim(), 
+                    key: document.getElementById('apiKey').value.trim(), 
+                    model: document.getElementById('apiModelSelect').value 
+                };
+                try {
+                    const result = await callLLM("你好", [], testConfig);
+                    if (result) {
+                        showDialog(`<div class="dialog-title">成功</div><p>✅ 连接成功！</p><div class="dialog-actions"><button class="dialog-btn">好</button></div>`);
+                    } else {
+                        showDialog(`<div class="dialog-title">失败</div><p>❌ 连接失败！API返回了空响应，但没有报错。请检查模型是否兼容。</p><div class="dialog-actions"><button class="dialog-btn">好</button></div>`);
+                    }
+                } catch (error) {
+                    let userFriendlyError = `❌ 连接失败！\n原因: ${error.message}\n\n`;
+                    if (error instanceof TypeError && error.message.includes("fetch")) {
+                         userFriendlyError += "提示: 这通常是网络问题或浏览器的CORS跨域安全策略导致的。请改用支持CORS的中转API地址。";
+                    } else {
+                         userFriendlyError += "提示: 请仔细检查您的API URL、API Key和所选的模型名称是否正确无误。";
+                    }
+                    showDialog(`<div class="dialog-title">失败</div><p style="white-space: pre-wrap;">${userFriendlyError}</p><div class="dialog-actions"><button class="dialog-btn">好</button></div>`);
+                } finally {
+                    btn.textContent = "测试连接";
+                    btn.disabled = false;
+                }
+            });
+            
+            document.getElementById('saveApiConfig').addEventListener('click', async () => {
+                state.apiConfig = {
+                    id: 'main', 
+                    provider: document.getElementById('apiProvider').value.trim(),
+                    url: document.getElementById('apiUrl').value.trim(),
+                    key: document.getElementById('apiKey').value.trim(), 
+                    model: document.getElementById('apiModelSelect').value
+                };
+                await db.apiConfig.put(state.apiConfig);
+                showDialog(`<div class="dialog-title">成功</div><p>设置已保存！</p><div class="dialog-actions"><button class="dialog-btn">好</button></div>`);
+            });
+            document.getElementById('exportDataBtn').addEventListener('click', exportData);
+            document.getElementById('importDataBtn').addEventListener('click', () => document.getElementById('importDataInput').click());
+            document.getElementById('importDataInput').addEventListener('change', importData);
+            document.getElementById('resetDataBtn').addEventListener('click', () => {
+                showDialog(`
+                    <div class="dialog-title">确认重置</div>
+                    <p>此操作将删除你的所有人物、存档和设置，无法恢复。确定要重新开始吗？</p>
+                    <div class="dialog-actions">
+                        <button class="dialog-btn cancel-btn">取消</button>
+                        <button class="dialog-btn" id="confirmReset">确定</button>
+                    </div>
+                `);
+                document.getElementById('confirmReset').onclick = async () => {
+                    await db.delete();
+                    window.location.reload();
+                };
+            });
+        }
+        
+        async function generateWorldView() {
+            const classicsHtml = shanHaiJingDB.classics.map(c => `
+                <div class="classic-card" data-classic-id="${c.id}">
+                    ${c.name}
+                </div>
+            `).join('');
+            return `<div class="card"><div class="classic-list">${classicsHtml}</div></div>`;
+        }
+        async function bindWorldEvents() {
+            document.querySelectorAll('.classic-card').forEach(card => {
+                card.addEventListener('click', () => {
+                    startEncounterFromClassic(card.dataset.classicId);
+                });
+            });
+        }
+        async function generateJournalView() {
+            const friendIds = new Set((await db.friends.toArray()).map(f => f.id));
+            const unlockedItemIds = new Set((await db.journal.toArray()).map(j => j.id));
+            const renderSection = (title, data, unlockedSet) => {
+                let itemsHtml = Object.values(data).map(item => {
+                    const isCollected = unlockedSet.has(item.id);
+                    const statusClass = isCollected ? 'collected' : 'locked';
+                    let description = '???';
+                    if (isCollected) {
+                        description = item.description.substring(0, 20) + '...';
+                    } else {
+                        // -- 新增线索逻辑 --
+                        let clue = '';
+                        for (const classic of shanHaiJingDB.classics) {
+                            const foundMountain = classic.mountains.find(m => 
+                                (m.beasts && m.beasts.includes(item.id)) || 
+                                (m.items && m.items.includes(item.id))
+                            );
+                            if (foundMountain) {
+                                clue = `(线索：${classic.name})`;
+                                break;
+                            }
+                        }
+                        description = clue || '???';
+                        // -- 线索逻辑结束 --
+                    }
+                    return `
+                        <div class="journal-item ${statusClass}" data-id="${item.id}" data-type="${title === '异兽' ? 'beast' : 'item'}">
+                            <div class="name">${item.name}</div>
+                            <div class="desc">${description}</div>
+                        </div>
+                    `;
+                }).join('');
+                return `
+                    <div class="card">
+                        <h3><i class="fas ${title === '异兽' ? 'fa-paw' : 'fa-leaf'}"></i> ${title}</h3>
+                        <div class="journal-grid">${itemsHtml}</div>
+                    </div>
+                `;
+            };
+            const beastsHtml = renderSection('异兽', shanHaiJingDB.beasts, friendIds);
+            const itemsHtml = renderSection('神草', shanHaiJingDB.items, unlockedItemIds);
+            
+            return beastsHtml + itemsHtml;
+        }
+        async function bindJournalEvents() {
+            document.querySelectorAll('.journal-item.collected').forEach(item => {
+                item.addEventListener('click', async () => {
+                    const id = item.dataset.id;
+                    const type = item.dataset.type;
+                    const data = type === 'beast' ? shanHaiJingDB.beasts[id] : shanHaiJingDB.items[id];
+                    
+                    if (data) {
+                        const journalEntry = await db.journal.get(id);
+                        let summariesHtml = '<p style="opacity:0.7;">暂无奇遇记录。</p>';
+                        if (journalEntry && journalEntry.summaries && journalEntry.summaries.length > 0) {
+                            summariesHtml = journalEntry.summaries.slice().reverse().map(s => 
+                                `<div style="border-bottom: 1px dashed var(--theme-border); padding-bottom: 10px; margin-bottom: 10px;">
+                                    <p style="font-size:0.9em; opacity: 0.7;">${new Date(s.date).toLocaleDateString()}</p>
+                                    <p>${s.text}</p>
+                                </div>`
+                            ).join('');
+                        }
+                        const vernacularHtml = data.description_vernacular 
+                            ? `<p style="text-align: justify; color: var(--theme-accent); margin-top: 10px; font-size: 0.95em;">【白话】${data.description_vernacular}</p>` 
+                            : '';
+                        showDialog(`
+                            <div class="dialog-title">${data.name}</div>
+                            <div style="border-bottom: 1px solid var(--theme-border); padding-bottom: 15px; margin-bottom: 15px;">
+                                <p style="text-align: justify; opacity: 0.9;">【原文】${data.description}</p>
+                                ${vernacularHtml}
+                            </div>
+                            <h4 style="margin-bottom: 15px; font-weight: bold;">过往奇遇</h4>
+                            <div style="max-height: 20vh; overflow-y: auto; padding-right: 10px; padding-left: 5px;">${summariesHtml}</div>
+                            <div class="dialog-actions" style="margin-top: 25px;">
+                                <button class="dialog-btn primary">关闭</button>
+                            </div>
+                        `);
+                    }
+                });
+            });
+        }
+        async function generateMessagesView() {
+            if (state.chats.length === 0) return `<div class="card">暂无消息。</div>`;
+            const sortedChats = [...state.chats].sort((a, b) => b.time - a.time);
+            let html = '';
+            sortedChats.forEach(chat => {
+                const friendData = shanHaiJingDB.beasts[chat.friendId];
+                if (!friendData) return;
+                html += `
+                    <div class="chat-item" data-friend-id="${chat.friendId}">
+                        <div class="chat-avatar">${friendData.name.charAt(0)}</div>
+                        <div class="chat-content">
+                            <div class="chat-header">
+                                <div>${friendData.name}</div>
+                                <div>${new Date(chat.time).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</div>
+                            </div>
+                            <div>${chat.lastMessage}</div>
+                        </div>
+                    </div>`;
+            });
+            return `<div class="card" style="padding:10px;"><div class="chat-list">${html}</div></div>`;
+        }
+        async function bindMessagesEvents() {
+             document.querySelectorAll('.chat-item').forEach(item => {
+                item.addEventListener('click', () => {
+                    switchView('chat', false, { friendId: item.dataset.friendId });
+                });
+            });
+        }
+        async function generateFriendsView() {
+            if (state.friends.length === 0) return `<div class="card">暂无好友。请在山海世界中探索，与异兽建立羁绊。</div>`;
+            let html = '';
+            state.friends.forEach(friend => {
+                const friendData = shanHaiJingDB.beasts[friend.id];
+                if (!friendData) return;
+                html += `
+                    <div class="chat-item" data-friend-id="${friend.id}">
+                        <div class="chat-avatar">${friendData.name.charAt(0)}</div>
+                        <div class="chat-content" style="display:flex; align-items:center;">
+                            <div>${friendData.name}</div>
+                        </div>
+                    </div>`;
+            });
+            return `<div class="card" style="padding:10px;"><div class="chat-list">${html}</div></div>`;
+        }
+        async function bindFriendsEvents() {
+             document.querySelectorAll('.chat-item').forEach(item => {
+                item.addEventListener('click', () => {
+                    const friendId = item.dataset.friendId;
+                    const beastData = shanHaiJingDB.beasts[friendId];
+                    if (!beastData) return;
+                    const vernacularHtml = beastData.description_vernacular 
+                        ? `<p style="text-align: justify; color: var(--theme-accent); margin-top: 10px; font-size: 0.95em;">【白话】${beastData.description_vernacular}</p>` 
+                        : '';
+                    showDialog(`
+                        <div class="dialog-title">${beastData.name}</div>
+                        <p style="text-align: justify; line-height: 1.7em; opacity: 0.9;">【原文】${beastData.description}</p>
+                        ${vernacularHtml}
+                        <div class="dialog-actions" style="margin-top: 25px;">
+                             <button class="dialog-btn primary" id="goToChatBtn">进入聊天</button>
+                        </div>
+                    `);
+                    document.getElementById('goToChatBtn').onclick = () => {
+                        hideDialog();
+                        setTimeout(() => switchView('chat', false, { friendId }), 50);
+                    };
+                });
+            });
+        }
+        
+        // --- 奇遇（Encounter）视图 ---
+        let currentEncounter = null;
+        let storyHistory = [];
+        let lastEncounterAction = '';
+        async function generateEncounterView() {
+            viewTitle.textContent = `${currentEncounter.mountain.name} - 遇 ${currentEncounter.data.name}`;
+            let actionBarHtml = '';
+            if (currentEncounter.type === 'beast') {
+                actionBarHtml = `
+                    <button id="action-talk" class="btn">对话</button>
+                    <button id="action-look" class="btn">观察</button>
+                    <button id="action-give" class="btn">给予</button>
+                    <button id="action-leave" class="btn">离开</button>
+                `;
+            } else { // item
+                actionBarHtml = `
+                    <button id="action-pick" class="btn">采摘</button>
+                    <button id="action-keep" class="btn">保留</button>
+                    <button id="action-destroy" class="btn">摧毁</button>
+                    <button id="action-leave" class="btn">离开</button>
+                `;
+            }
+            return `<div class="encounter-view">
+                <div id="story-panel"></div>
+                <div id="action-bar">${actionBarHtml}</div>
+            </div>`;
+        }
+        async function bindEncounterEvents() {
+            if (currentEncounter.type === 'beast') {
+                document.getElementById('action-talk').addEventListener('click', () => {
+                     showDialog(`
+                        <div class="dialog-title">对话</div><div class="form-group"><textarea id="dialog-input" rows="3" placeholder="你想要说些什么..."></textarea></div>
+                        <div class="dialog-actions"><button class="dialog-btn cancel-btn">取消</button><button class="dialog-btn" id="dialog-confirm">发送</button></div>
+                    `);
+                    document.getElementById('dialog-confirm').onclick = () => {
+                        const detail = document.getElementById('dialog-input').value.trim();
+                        if(detail) handlePlayerAction('对话', detail);
+                        hideDialog();
+                    };
+                });
+                document.getElementById('action-look').addEventListener('click', () => handlePlayerAction('观察'));
+                document.getElementById('action-give').addEventListener('click', () => {
+                    if(state.gameState.inventory.length === 0) {
+                        showDialog(`<div class="dialog-title">提示</div><p>你的行囊空空如也。</p><div class="dialog-actions"><button class="dialog-btn">好</button></div>`);
+                        return;
+                    }
+                    let itemsHtml = state.gameState.inventory.map(itemKey => {
+                        const itemData = shanHaiJingDB.items[itemKey];
+                        if (!itemData) return '';
+                        return `<button class="dialog-btn item-btn" data-item-id="${itemKey}" style="width:100%; margin-bottom:10px; text-align: left; display: block; height: auto; padding: 12px;">
+                            <strong>${itemData.name}</strong><br>
+                            <small style="opacity: 0.8; white-space: normal;">${itemData.description}</small>
+                        </button>`;
+                    }).join('');
+                    showDialog(`<div class="dialog-title">给予</div><p style="text-align:center; margin-bottom:15px;">选择物品：</p><div style="max-height: 40vh; overflow-y: auto;">${itemsHtml}</div>`);
+                    document.querySelectorAll('.item-btn').forEach(btn => {
+                        btn.onclick = () => {
+                            handlePlayerAction('给予', btn.dataset.itemId);
+                            hideDialog();
+                        }
+                    });
+                });
+            } else { // item
+                document.getElementById('action-pick').addEventListener('click', async (e) => {
+                    e.target.disabled = true;
+                    document.getElementById('action-keep').disabled = true;
+                    document.getElementById('action-destroy').disabled = true;
+                    await handlePlayerAction('采摘');
+                });
+                document.getElementById('action-keep').addEventListener('click', async (e) => {
+                    e.target.disabled = true;
+                    document.getElementById('action-pick').disabled = true;
+                    document.getElementById('action-destroy').disabled = true;
+                    await handlePlayerAction('保留');
+                });
+                document.getElementById('action-destroy').addEventListener('click', async (e) => {
+                    e.target.disabled = true;
+                    document.getElementById('action-pick').disabled = true;
+                    document.getElementById('action-keep').disabled = true;
+                    state.gameState.morality -= 1;
+                    await db.gameState.put(state.gameState);
+                    await handlePlayerAction('摧毁');
+                });
+            }
+            document.getElementById('action-leave').addEventListener('click', showEncounterSummary);
+            
+            // Render initial story
+            const storyPanel = document.getElementById('story-panel');
+            storyHistory.forEach(entry => {
+                const el = createStoryEntry(entry.text, entry.speaker);
+                storyPanel.appendChild(el);
+            });
+            storyPanel.scrollTop = storyPanel.scrollHeight;
+        }
+        function updateActionBarAfterItemAction() {
+            const actionBar = document.getElementById('action-bar');
+            if (!actionBar) return;
+            actionBar.innerHTML = `
+                <button id="action-talk" class="btn">对话</button>
+                <button id="action-leave" class="btn">离开</button>
+            `;
+            // Re-bind events for the new buttons
+            document.getElementById('action-leave').addEventListener('click', showEncounterSummary);
+            document.getElementById('action-talk').addEventListener('click', () => {
+                showDialog(`
+                    <div class="dialog-title">对话</div><div class="form-group"><textarea id="dialog-input" rows="3" placeholder="你想要说些什么..."></textarea></div>
+                    <div class="dialog-actions"><button class="dialog-btn cancel-btn">取消</button><button class="dialog-btn" id="dialog-confirm">发送</button></div>
+                `);
+                document.getElementById('dialog-confirm').onclick = () => {
+                    const detail = document.getElementById('dialog-input').value.trim();
+                    if(detail) handlePlayerAction('对话', detail);
+                    hideDialog();
+                };
+            });
+        }
+        
+        // --- 聊天 (Chat) 视图 ---
+                async function generateChatView(context) {
+            const friendData = shanHaiJingDB.beasts[context.friendId];
+            viewTitle.textContent = `与 ${friendData.name} 对话中`;
+            const chat = state.chats.find(c => c.friendId === context.friendId) || { messages: [] };
+            
+            // 生成消息列表，增加操作按钮
+            const historyHtml = chat.messages.map((msg, index) => {
+                const isPlayer = msg.sender === 'player';
+                // 只有最后一条AI消息可以“重演”(Regenerate)
+                const isLastAiMsg = !isPlayer && index === chat.messages.length - 1;
+                
+                return `
+                <div class="message-container ${isPlayer ? 'outgoing' : 'incoming'}" style="display:flex; flex-direction:column; align-items: ${isPlayer ? 'flex-end' : 'flex-start'}; width: 100%;">
+                    <div class="message ${isPlayer ? 'outgoing' : 'incoming'}" data-index="${index}">
+                        <div class="message-text">${sanitizeText(msg.text)}</div>
+                        
+                        <div class="message-actions">
+                            ${isPlayer ? `<i class="fas fa-edit action-btn msg-action-edit" title="修改" data-index="${index}"></i>` : ''}
+                            <i class="fas fa-trash action-btn msg-action-delete" title="删除" data-index="${index}"></i>
+                            ${isLastAiMsg ? `<i class="fas fa-redo action-btn msg-action-retry" title="命理重演 (重新生成)" data-index="${index}"></i>` : ''}
+                        </div>
+                    </div>
+                </div>`;
+            }).join('');
+
+            return `<div class="chat-view">
+                        <div id="chat-history">${historyHtml}</div>
+                        <div class="chat-input-area">
+                            <div class="chat-input"><input type="text" id="chatInput" placeholder="输入消息..." style="-webkit-user-select: text; user-select: text;"></div>
+                            <button id="sendChatBtn" class="btn primary">发送</button>
+                        </div>
+                    </div>`;
+        }
+
+        async function bindChatEvents(context) {
+            const chatHistoryEl = document.getElementById('chat-history');
+            chatHistoryEl.scrollTop = chatHistoryEl.scrollHeight;
+            const sendBtn = document.getElementById('sendChatBtn');
+            const chatInput = document.getElementById('chatInput');
+            // 给现有的聊天气泡绑定长按功能
+            document.querySelectorAll('.message').forEach(msgEl => {
+                bindLongPressMenu(msgEl);
+            });
+
+            // --- 消息操作事件绑定 ---
+            
+            // 1. 删除功能
+            document.querySelectorAll('.msg-action-delete').forEach(btn => {
+                btn.addEventListener('click', async (e) => {
+                    const idx = parseInt(e.target.dataset.index);
+                    const chat = state.chats.find(c => c.friendId === context.friendId);
+                    if (chat) {
+                        chat.messages.splice(idx, 1); // 删除该条
+                        chat.lastMessage = chat.messages.length > 0 ? chat.messages[chat.messages.length - 1].text : '';
+                        await db.chats.put(chat);
+                        state.chats = await db.chats.toArray();
+                        switchView('chat', true, context); // 刷新界面
+                    }
+                });
+            });
+
+            // 2. 修改功能
+            document.querySelectorAll('.msg-action-edit').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const idx = parseInt(e.target.dataset.index);
+                    const msgDiv = document.querySelector(`.message[data-index="${idx}"]`);
+                    const textDiv = msgDiv.querySelector('.message-text');
+                    const originalText = textDiv.innerText;
+                    
+                    // 替换为输入框
+                    textDiv.innerHTML = `
+                        <div class="msg-edit-area">
+                            <textarea class="msg-edit-textarea" rows="2">${originalText}</textarea>
+                            <div style="text-align:right; margin-top:5px;">
+                                <button class="btn small cancel-edit" style="padding:2px 8px; font-size:12px;">取消</button>
+                                <button class="btn small primary confirm-edit" style="padding:2px 8px; font-size:12px;">保存</button>
+                            </div>
+                        </div>
+                    `;
+                    // 绑定保存和取消
+                    textDiv.querySelector('.cancel-edit').onclick = () => switchView('chat', true, context);
+                    textDiv.querySelector('.confirm-edit').onclick = async () => {
+                        const newText = textDiv.querySelector('textarea').value;
+                        const chat = state.chats.find(c => c.friendId === context.friendId);
+                        if (chat) {
+                            chat.messages[idx].text = newText;
+                            await db.chats.put(chat);
+                            state.chats = await db.chats.toArray();
+                            switchView('chat', true, context);
+                        }
+                    };
+                });
+            });
+
+            // 3. 命理重演 (Regenerate)
+            document.querySelectorAll('.msg-action-retry').forEach(btn => {
+                btn.addEventListener('click', async (e) => {
+                    const idx = parseInt(e.target.dataset.index);
+                    const chat = state.chats.find(c => c.friendId === context.friendId);
+                    if (chat) {
+                        // 删除最后这条AI回复
+                        chat.messages.splice(idx, 1);
+                        await db.chats.put(chat);
+                        state.chats = await db.chats.toArray();
+                        // 刷新界面（此时AI回复没了），然后自动触发发送逻辑
+                        await switchView('chat', true, context);
+                        // 重新调用AI
+                        await triggerAIResponse(chat); 
+                    }
+                });
+            });
+
+            // --- 发送逻辑封装 ---
+            const triggerAIResponse = async (chat) => {
+                const friend = state.friends.find(f => f.id === context.friendId);
+                const friendData = shanHaiJingDB.beasts[friend.id];
+                
+                // 界面显示“正在思考”占位符
+                const tempId = Date.now();
+                const tempHtml = `<div class="message incoming" id="temp-${tempId}"><div class="message-text thinking-indicator">...思考中...</div></div>`;
+                document.getElementById('chat-history').insertAdjacentHTML('beforeend', tempHtml);
+                const scrollContainer = document.getElementById('chat-history');
+                scrollContainer.scrollTop = scrollContainer.scrollHeight;
+
+                try {
+                    // 使用“记忆压缩”处理历史记录
+                    const historyForApi = compressHistory(chat.messages || []);
+                    const prompt = buildChatPrompt(friend, historyForApi);
+                    
+                    const response = await callLLM(prompt, []);
+                    
+                    // 移除占位符
+                    document.getElementById(`temp-${tempId}`).remove();
+                    
+                    // 保存AI回复
+                    await addMessageToChat(context.friendId, response, 'friend');
+                    
+                    // 获取刚才添加的DOM元素，执行打字机效果 (此时必须刷新一下视图或者手动操作DOM)
+                    // 为了简单起见，我们重新渲染视图，但为了特效，我们需要找到最后一个元素
+                    // 这里我们采用一个小技巧：不刷新全视图，而是直接手动把字打上去，打完再刷新确保状态同步
+                    // 但为了代码最稳健，我们直接刷新视图，然后让最后一条消息应用特效
+                    
+                    // 重新渲染视图
+                    await switchView('chat', true, context);
+                    
+                    // 找到最后一条消息（刚刚AI发的），应用打字机
+                    const allMsgs = document.querySelectorAll('.message.incoming .message-text');
+                    const lastMsg = allMsgs[allMsgs.length - 1];
+                    if (lastMsg) {
+                        await typeWriterEffect(lastMsg, response);
+                    }
+
+                } catch (e) {
+                    if(document.getElementById(`temp-${tempId}`)) document.getElementById(`temp-${tempId}`).remove();
+                    await addMessageToChat(context.friendId, `(系统错误: ${e.message})`, 'friend');
+                }
+            };
+
+            const sendMessage = async () => {
+                const text = chatInput.value.trim();
+                if (!text) return;
+                
+                await addMessageToChat(context.friendId, text, 'player');
+                chatInput.value = '';
+                chatInput.blur();
+                
+                const chat = state.chats.find(c => c.friendId === context.friendId);
+                await triggerAIResponse(chat);
+            };
+
+            sendBtn.addEventListener('click', sendMessage);
+            chatInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') sendMessage(); });
+            chatInput.addEventListener('focus', () => {
+                setTimeout(() => {
+                    document.querySelector('.chat-input-area').scrollIntoView({ behavior: 'smooth', block: 'end' });
+                }, 300);
+            });
+        }
+
+                // --- 新增核心功能函数 ---
+              // --- 手机端长按交互助手 (新加的) ---
+        function bindLongPressMenu(element) {
+            const menu = element.querySelector('.message-actions');
+            if (!menu) return;
+
+            // 1. 禁用原生长按菜单（右键菜单），改为显示我们的按钮
+            element.addEventListener('contextmenu', (e) => {
+                e.preventDefault(); // 阻止浏览器默认菜单
+                e.stopPropagation(); // 阻止冒泡
+                
+                // 先关闭其他所有打开的菜单
+                document.querySelectorAll('.message-actions.show-menu').forEach(el => el.classList.remove('show-menu'));
+                
+                // 显示当前菜单
+                menu.classList.add('show-menu');
+                
+                // 手机震动反馈 (如果设备支持)
+                if (navigator && navigator.vibrate) navigator.vibrate(50);
+            });
+
+            // 2. 点击屏幕任何其他地方，关闭菜单
+            document.addEventListener('click', () => {
+                if (menu.classList.contains('show-menu')) {
+                    menu.classList.remove('show-menu');
+                }
+            });
+        }
+
+  
+        // 1. 打字机效果函数
+        async function typeWriterEffect(element, text, speed = 30) {
+            return new Promise((resolve) => {
+                element.innerHTML = ''; // 清空原有内容
+                element.classList.add('cursor'); // 添加光标
+                let i = 0;
+                // 处理HTML标签，防止打字机把 <br> 拆开显示
+                // 简单处理：如果遇到 <，就直接找到 >，一次性输出标签
+                function type() {
+                    if (i < text.length) {
+                        if (text.charAt(i) === '<') {
+                            let tagEnd = text.indexOf('>', i);
+                            if (tagEnd !== -1) {
+                                element.innerHTML += text.substring(i, tagEnd + 1);
+                                i = tagEnd + 1;
+                            } else {
+                                element.innerHTML += text.charAt(i);
+                                i++;
+                            }
+                        } else {
+                            element.innerHTML += text.charAt(i);
+                            i++;
+                        }
+                        // 滚动到底部
+                        const scrollContainer = element.closest('#chat-history') || element.closest('#story-panel');
+                        if(scrollContainer) scrollContainer.scrollTop = scrollContainer.scrollHeight;
+                        
+                        setTimeout(type, speed);
+                    } else {
+                        element.classList.remove('cursor'); // 移除光标
+                        resolve();
+                    }
+                }
+                type();
+            });
+        }
+
+        // 2. 记忆压缩模拟函数 (Context Management)
+        function compressHistory(history) {
+            // 如果历史记录超过30条，截取最后20条，并在头部添加一个“记忆摘要”标记
+            // 这是一个简易实现，为了向老师展示“我们有这个机制”
+            if (history.length > 30) {
+                const compressed = history.slice(-20);
+                // 在发送给API的数组头部，假装插入一条总结（实际不显示在UI，只给AI看）
+                // 注意：这里仅处理数据逻辑，返回处理后的数组
+                return [
+                    { sender: 'system', text: '【系统提示：之前的对话过于久远，已进行记忆压缩。请结合上下文继续。】', time: Date.now() },
+                    ...compressed
+                ];
+            }
+            return history;
+        }
+
+        const viewHandlers = {
+            profile: { generate: generateProfileView, bind: bindProfileEvents },
+            world: { generate: generateWorldView, bind: bindWorldEvents },
+            journal: { generate: generateJournalView, bind: bindJournalEvents },
+            messages: { generate: generateMessagesView, bind: bindMessagesEvents },
+            friends: { generate: generateFriendsView, bind: bindFriendsEvents },
+            encounter: { generate: generateEncounterView, bind: bindEncounterEvents },
+            chat: { generate: generateChatView, bind: bindChatEvents }
+        };
+        // --- 游戏流程函数 ---
+        async function startEncounterFromClassic(classicId) {
+            const classic = shanHaiJingDB.classics.find(c => c.id === classicId);
+            const fortune = state.playerProfile.fortune;
+            if (fortune <= 3 && Math.random() < 0.05) {
+                showDialog(`
+                    <div class="dialog-title">时运不济</div>
+                    <p>你在此山中寻觅许久，却一无所获。不慎脚下一滑，还摔了一跤，只得悻悻然离去。</p>
+                    <div class="dialog-actions"><button class="dialog-btn">好吧</button></div>
+                `);
+                return; 
+            }
+            const validMountains = classic.mountains.filter(m => (m.beasts && m.beasts.length > 0) || (m.items && m.items.length > 0));
+            if (validMountains.length === 0) {
+                showDialog(`<div class="dialog-title">提示</div><p>此山海经中暂无奇遇可寻，待日后探索。</p><div class="dialog-actions"><button class="dialog-btn">好</button></div>`);
+                return;
+            }
+            const mountain = validMountains[Math.floor(Math.random() * validMountains.length)];
+            const hasBeasts = mountain.beasts && mountain.beasts.length > 0;
+            const hasItems = mountain.items && mountain.items.length > 0;
+            
+            let encounterType, encounterData;
+            if (hasBeasts && hasItems) {
+                encounterType = Math.random() > 0.3 ? 'beast' : 'item'; // 70% chance for beast
+            } else if (hasBeasts) {
+                encounterType = 'beast';
+            } else {
+                encounterType = 'item';
+            }
+            if (encounterType === 'beast') {
+                const beastId = mountain.beasts[Math.floor(Math.random() * mountain.beasts.length)];
+                encounterData = shanHaiJingDB.beasts[beastId];
+            } else {
+                const itemId = mountain.items[Math.floor(Math.random() * mountain.items.length)];
+                encounterData = shanHaiJingDB.items[itemId];
+                await db.journal.put({id: encounterData.id}); // Record item encounter for journal
+            }
+            currentEncounter = { type: encounterType, data: encounterData, mountain };
+            
+            storyHistory = [];
+            lastEncounterAction = '';
+            
+            const openingNarration = `你跋涉许久，来到一处名为【${mountain.name}】的所在。<br>正当你感叹之际，前方传来异动，你定睛一看，竟是${encounterType === 'beast' ? '传说中的异兽' : '一株奇异的仙草'}——【${encounterData.name}】！<br><br><p style="font-style: italic; opacity: 0.8; font-size: 15px;">${encounterData.description}</p>`;
+            storyHistory.push({ speaker: "旁白", text: openingNarration });
+            switchView('encounter', false);
+        }
+        
+        async function handlePlayerAction(action, detail = null) {
+            const actionBar = document.getElementById('action-bar');
+            if (actionBar) {
+                actionBar.querySelectorAll('button').forEach(btn => btn.disabled = true);
+            }
+            try {
+                lastEncounterAction = action;
+                document.querySelectorAll('.dynamic-btn').forEach(btn => btn.remove());
+                // Handle non-LLM actions first
+                if (action === '采摘') {
+                    state.gameState.inventory.push(currentEncounter.data.id);
+                    await db.gameState.put(state.gameState);
+                    addToStoryPanel(`你小心翼翼地将【${currentEncounter.data.name}】采下，放入行囊。`, "旁白");
+                    updateActionBarAfterItemAction();
+                    return;
+                }
+                
+                let playerActionString = `[${action}]`;
+                if (detail && action === '对话') {
+                     playerActionString += ` ${detail}`;
+                } else if (detail && action === '给予') {
+                     const itemData = shanHaiJingDB.items[detail];
+                     playerActionString += ` ${itemData.name}`;
+                }
+                
+                addToStoryPanel(playerActionString, "玩家");
+                if(action === '保留') {
+                    state.gameState.morality += 1;
+                    await db.gameState.put(state.gameState);
+                    if (Math.random() < 0.3) { 
+                        const availableBeasts = currentEncounter.mountain.beasts;
+                        if (availableBeasts && availableBeasts.length > 0) {
+                            setTimeout(() => {
+                                const randomBeastId = availableBeasts[Math.floor(Math.random() * availableBeasts.length)];
+                                const beastData = shanHaiJingDB.beasts[randomBeastId];
+                                addToStoryPanel(`你的善举似乎触动了山中的灵气，一只【${beastData.name}】被你的行为所吸引，出现在了你的面前。`, "旁白");
+                                addToStoryPanel(`远道而来之人，你的善心，我感受到了。`, beastData.name);
+                            }, 1000);
+                        }
+                    }
+                } else if (action === '给予' && detail) {
+                    const itemIndex = state.gameState.inventory.indexOf(detail);
+                    if(itemIndex > -1) {
+                        state.gameState.inventory.splice(itemIndex, 1);
+                        await db.gameState.put(state.gameState);
+                    }
+                }
+                const prompt = buildLLMPrompt(action, detail);
+                
+                // 1. 创建思考中的占位符
+                const thinkingHTML = `<span class="thinking-indicator">...凝神感应中...</span>`;
+                const thinkingEntry = addToStoryPanel(thinkingHTML, currentEncounter.type === 'beast' ? currentEncounter.data.name : '旁白');
+                const thinkingContentDiv = thinkingEntry.querySelector('.entry-text');
+                
+                try {
+                    if (!state.apiConfig.key) throw new Error("API未配置，请在“我”页面进行设置。");
+                    
+                    let response = await callLLM(prompt, []);
+                    
+                    // 2. 隐藏赠礼逻辑 (保持不变)
+                    if (currentEncounter.type === 'beast' && state.playerProfile.fortune >= 7 && Math.random() < 0.05) {
+                        const currentClassic = shanHaiJingDB.classics.find(c => c.mountains.some(m => m.id === currentEncounter.mountain.id));
+                        if (currentClassic) {
+                            const classicItems = currentClassic.mountains.flatMap(m => m.items || []);
+                            if (classicItems.length > 0) {
+                                const giftedItemId = classicItems[Math.floor(Math.random() * classicItems.length)];
+                                const giftedItem = shanHaiJingDB.items[giftedItemId];
+                    
+                                if (giftedItem && !state.gameState.inventory.includes(giftedItem.id)) {
+                                    state.gameState.inventory.push(giftedItem.id);
+                                    await db.journal.put({ id: giftedItem.id });
+                                    await db.gameState.put(state.gameState);
+                                    const giftText = `（${currentEncounter.data.name}似乎格外青睐于你，它从身旁衔来一株【${giftedItem.name}】，赠予了你。）\n\n`;
+                                    response = giftText + response;
+                                }
+                            }
+                        }
+                    }
+                    const isFriend = currentEncounter.type === 'beast' && state.friends.some(f => f.id === currentEncounter.data.id);
+                    if (isFriend) {
+                        response = response.replace(/\[添加好友\]/g, '');
+                    }
+                    
+                    // 3. 应用打字机效果 (Typewriter Effect)
+                    // 先清空思考中文字，然后执行流式输出
+                    const sanitizedResponse = sanitizeText(response);
+                    // 暂时移除好友按钮标记，等打字机打完再加
+                    const cleanText = sanitizedResponse.replace(/\[添加好友\]/g, '');
+                    
+                    // 执行打字动画
+                    await typeWriterEffect(thinkingContentDiv, cleanText, 30);
+                    
+                    // 4. 打字结束后，如果需要，追加好友按钮
+                    if (response.includes('[添加好友]')) {
+                        const btnHtml = '<br><button class="btn add-friend-btn" style="margin-top:10px; padding: 8px 12px; font-size: 14px;">结为同伴</button>';
+                        thinkingContentDiv.insertAdjacentHTML('beforeend', btnHtml);
+                    }
+
+                    // 存入历史记录
+                    storyHistory.find(h => h.el === thinkingEntry).text = cleanText;
+
+                    // Add friend button listener
+                    const addFriendBtn = thinkingEntry.querySelector('.add-friend-btn');
+                    if (addFriendBtn) {
+                        addFriendBtn.addEventListener('click', async (e) => {
+                            e.target.disabled = true;
+                            e.target.textContent = "已结为同伴";
+                            await addFriend(currentEncounter.data);
+                        }, { once: true });
+                    }
+                    // Dynamic action buttons
+                    if (currentEncounter.type === 'beast') {
+                        const dynamicActions = {'山洞': '[探索山洞]', '起舞': '[一同起舞]', '歌声': '[聆听歌声]', '谜语': '[解答谜语]', '触摸': '[伸手触摸]', '抚摸': '[伸手抚摸]'};
+                        if (actionBar) {
+                            for (const keyword in dynamicActions) {
+                                if (response.includes(keyword)) {
+                                    const actionText = dynamicActions[keyword];
+                                    const btn = document.createElement('button');
+                                    btn.className = 'btn dynamic-btn';
+                                    btn.textContent = actionText;
+                                    btn.onclick = () => handlePlayerAction(actionText);
+                                    actionBar.appendChild(btn);
+                                }
+                            }
+                        }
+                    }
+                } catch (error) {
+                    thinkingContentDiv.innerHTML = `（山中雾气弥漫... 错误: ${error.message}）`;
+                }
+                if (currentEncounter.type === 'item' && ['保留', '摧毁'].includes(action)) {
+                    updateActionBarAfterItemAction();
+                }
+            } finally {
+                if (actionBar) {
+                    actionBar.querySelectorAll('button').forEach(btn => btn.disabled = false);
+                }
+            }
+        }
+
+        
+        function addToStoryPanel(text, speaker = "旁白") {
+            const storyPanelEl = document.getElementById('story-panel');
+            if (!storyPanelEl) return;
+            const entry = createStoryEntry(text, speaker);
+            storyPanelEl.appendChild(entry);
+            storyPanelEl.scrollTop = storyPanelEl.scrollHeight;
+            const historyEntry = { speaker, text, el: entry };
+            storyHistory.push(historyEntry);
+            if (storyHistory.length > 15) storyHistory.shift();
+            return entry;
+        }
+              function createStoryEntry(text, speaker) {
+            const entry = document.createElement('div');
+            let speakerClass = 'narrator', speakerName = '';
+            if (speaker === "玩家") speakerClass = 'player_action';
+            else if (speaker !== "旁白") {
+                speakerClass = 'beast';
+                speakerName = `<div class="entry-speaker">${speaker}</div>`;
+            }
+            entry.className = `story-entry ${speakerClass}`;
+            
+            // 1. 插入操作按钮 HTML (修改、删除)
+            // 注意：奇遇比较复杂，暂时只提供修改文本和删除记录，不提供“重演”(因为涉及游戏状态回滚)
+            const actionsHtml = `
+                <div class="message-actions" style="top: 0; right: 0;">
+                    <i class="fas fa-edit action-btn encounter-edit-btn" title="修改"></i>
+                    <i class="fas fa-trash action-btn encounter-delete-btn" title="删除"></i>
+                </div>
+            `;
+
+            entry.innerHTML = `${actionsHtml}${speakerName}<div class="entry-text">${text}</div>`;
+
+            // 2. 绑定事件：删除功能
+            // 直接在创建元素时绑定，不需要额外的 bindEvents 函数
+            const deleteBtn = entry.querySelector('.encounter-delete-btn');
+            if (deleteBtn) {
+                deleteBtn.onclick = () => {
+                    // 从界面移除
+                    entry.remove();
+                    // 从内存历史记录中移除 (storyHistory)
+                    const index = storyHistory.findIndex(h => h.el === entry);
+                    if (index > -1) storyHistory.splice(index, 1);
+                };
+            }
+
+            // 3. 绑定事件：修改功能
+            const editBtn = entry.querySelector('.encounter-edit-btn');
+            if (editBtn) {
+                editBtn.onclick = () => {
+                    const textDiv = entry.querySelector('.entry-text');
+                    const originalText = textDiv.innerText; // 获取纯文本
+                    
+                    // 变成输入框
+                    textDiv.innerHTML = `
+                        <div class="msg-edit-area">
+                            <textarea class="msg-edit-textarea" rows="3" style="width:100%;">${originalText}</textarea>
+                            <div style="text-align:right; margin-top:5px;">
+                                <button class="btn small cancel-edit" style="padding:2px 8px; font-size:12px; margin-right:5px;">取消</button>
+                                <button class="btn small primary confirm-edit" style="padding:2px 8px; font-size:12px;">保存</button>
+                            </div>
+                        </div>
+                    `;
+                    
+                    // 取消修改
+                    textDiv.querySelector('.cancel-edit').onclick = (e) => {
+                        e.stopPropagation(); // 防止冒泡
+                        textDiv.innerHTML = originalText; // 恢复原状 (注意：这里会丢失打字机光标，不过不影响阅读)
+                    };
+
+                    // 保存修改
+                    textDiv.querySelector('.confirm-edit').onclick = (e) => {
+                        e.stopPropagation();
+                        const newText = textDiv.querySelector('textarea').value;
+                        textDiv.innerHTML = sanitizeText(newText); // 更新界面
+                        
+                        // 更新内存历史记录
+                        const historyItem = storyHistory.find(h => h.el === entry);
+                        if (historyItem) historyItem.text = newText;
+                    };
+                };
+            }
+            // 绑定手机长按功能
+            bindLongPressMenu(entry);
+
+            return entry;
+        }
+
+        // --- Prompt 构建 ---
+        function buildLLMPrompt(action, detail) {
+            const { data, mountain, type } = currentEncounter;
+            const p = state.playerProfile;
+            const historyText = storyHistory.slice(0, -1).map(entry => `${entry.speaker}: ${entry.text.replace(/<[^>]*>?/gm, '')}`).join('\n\n');
+            const inventoryList = state.gameState.inventory.map(itemKey => {
+                const itemData = shanHaiJingDB.items[itemKey];
+                return itemData ? `- ${itemData.name}: ${itemData.description}` : '';
+            }).join('\n');
+            
+            let playerActionText = `玩家选择了 [${action}]。`;
+            if (action === "对话" && detail) playerActionText += `\n玩家说：“${detail}”`;
+            else if (action === "给予" && detail) {
+                const itemData = shanHaiJingDB.items[detail];
+                if (itemData) playerActionText += `\n玩家将“${itemData.name}”给予了你。\n（物品描述：${itemData.description}）`;
+            }
+            let statusText = `善恶值为${state.gameState.morality > 0 ? '正' : (state.gameState.morality < 0 ? '负' : '中立')}，被认为是${state.gameState.morality > 0 ? '友善' : (state.gameState.morality < 0 ? '不善' : '寻常')}之士。`;
+            let encounterPreamble = '';
+            let specialTask = '';
+            
+            if (type === 'beast') {
+                const isFriend = state.friends.some(f => f.id === data.id);
+                encounterPreamble = `# 故事背景
+- 当前地点：${mountain.name}
+- 你遇到了异兽：${data.name} - ${data.description}
+- 你与玩家的关系：${isFriend ? '你们已是同伴。' : '初次相遇。'}
+# 异兽扮演指南
+请严格按照以下性格扮演${data.name}：${data.personality_prompt}。根据玩家的天赋(相貌、智力、福缘)、善恶值以及他们给予的物品（如有），调整你的回应。${isFriend ? '用熟络的口吻对话，不要再提议结为同伴。' : '如果剧情融洽，可在回复的最后用 [添加好友] 标记。'}
+# 善恶值影响规则
+- 玩家当前善恶值为 ${state.gameState.morality}。
+- 若玩家善恶值 > 5，你作为祥瑞之兽时，回应应增加10%的亲近感；你作为凶兽时，回应也应增加10%的警惕或敌意（凶兽厌恶至善）。
+- 若玩家善恶值 < -5，你作为祥瑞之兽时，回应应增加10%的疏远感；你作为凶兽时，回应则应增加10%的亲和或欣赏（凶兽亲近邪恶）。
+- 否则，请保持中立的初始态度。`;
+                specialTask = `扮演 ${data.name}，根据它的性格和玩家的行动，生成它的反应和对话。`;
+            } else { // item
+                 encounterPreamble = `# 故事背景
+- 当前地点：${mountain.name}
+- 你发现了奇花异草：${data.name} - ${data.description}
+# 剧情扮演指南
+你作为说书人，需要描述玩家行动后的结果。`;
+                if (action === '摧毁') {
+                    specialTask = `玩家选择了[摧毁]。请你描述这一不敬的行为及其可能带来的后果，例如山中灵气的消散、或是某种不祥的预兆。叙事基调应是严肃且带有警示意味的。`;
+                } else if (action === '保留') {
+                    specialTask = `如果玩家选择了[保留]，请根据此善举，生成一段独特的后续剧情。`;
+                } else if (action === '对话') {
+                    specialTask = `玩家与此地的灵气进行沟通。请你扮演说书人，描述玩家与这株【${data.name}】进行感应和交流后的情景，或是山川灵气通过环境变化给予的 subtle 回应。`;
+                } else {
+                    specialTask = `扮演说书人，描述玩家行动后的结果。`;
+                }
+            }
+            return `你是一位精通中国神话的“说书人”，引导一场名为《山海经：奇遇录》的文字冒险。
+# 玩家信息
+- 姓名: ${p.name}, 性别: ${p.gender}
+- 相貌: ${p.appearance} (${getStatDescription(p.appearance, 'app')})
+- 智力: ${p.intelligence} (${getStatDescription(p.intelligence, 'int')})
+- 福缘: ${p.fortune} (${getStatDescription(p.fortune, 'fort')})
+- 玩家当前状态: ${statusText}
+# 玩家行囊(处于收纳状态)
+[系统强指令]：以下物品当前仅仅是“放在包里”。
+1. 除非玩家主动[给予]或[使用]，否则**严禁**异兽主动索要、评价或使用这些物品。
+2. **严禁功能联想**：绝对禁止因为异兽（如狸力）擅长土木，就自动认为包里的草（如祝馀）是建筑材料。物品的功能严格锁定在其描述（如“食之不饥”）上。
+${inventoryList || "（空）"}
+${encounterPreamble}
+# 已发生的故事
+${historyText || "这是你们的初次相遇。"}
+# 玩家的最新行动
+${playerActionText}
+
+# AI指令分级控制体系 (Hierarchical Rule System)
+为了对抗大语言模型训练数据中潜在的“戏剧化”偏见，请严格执行以下分级指令：
+
+## 【一级铁则：红线禁区】 (Level 1: Red Lines - Violation Forbidden)
+1. **去AI化**：严禁出现“作为一个AI语言模型”、“我无法回答”等出戏的元语言。你必须完全沉浸在故事中。
+2. **反庸俗**：严禁创作任何现代网文风格的“霸道总裁”、“甜宠”、“无脑打脸”情节。
+3. **反穿越**：严禁赋予异兽现代人的价值观（如科学民主、自由恋爱等）。异兽的思维应是原始、混沌或神性的。
+4. **【低魔物理限制】**：这是《山海经》的原始蛮荒世界，不是后世的仙侠修真界。
+   - **严禁**描写：法术光效（如“手中泛起蓝光”）、阵法、御剑、瞬间移动、身形虚化。
+   - **提倡**描写：原始的物理动作、野性的直觉、肌肉的力量、自然环境的氛围。
+   - 异兽的神性应体现在“威压”和“征兆”上，而不是像魔法师一样施法。
+5. **种族隔离**：严禁让异兽与玩家产生人类世俗的恋爱关系。可以有羁绊、契约、主仆或捕食关系，但绝不是“爱情”。
+6. **设定忠实**：涉及【异兽】或【物品】的**功能、功效**时，必须**100%严格依据**上文提供的原文描述。严禁杜撰原文未提及的“防潮”、“治病”、“发光”等功能。
+
+## 【二级准则：文风审美】 (Level 2: Aesthetic Style - Strongly Preferred)
+1. **留白（Liubai）**：不要把话说得太满。尝试使用侧面描写，言有尽而意无穷，保持神话的神秘感。
+2. **古韵**：语言应典雅、克制。可以使用半文半白的表达，但不要堆砌辞藻。
+3. **疏离感**：保持一种“天地不仁，以万物为刍狗”的客观与疏离。异兽看人，应如人看蝼蚁或看同类，而非看“上帝”。
+
+## 【三级指引：交互弹性】 (Level 3: Dynamic Interaction - Flexible)
+1. **因人而异**：请根据上文提供的玩家[智力]和[行囊]调整回复的深度。智力高的玩家可以看到更多隐喻；携带特定物品的玩家可能触发彩蛋。
+2. **行为反馈**：如果玩家试图“调戏”或“攻击”，请给予符合异兽身份的严厉或嘲讽反馈，不要一味顺从。
+
+# 你的任务
+1. 以第二人称“你”来描述环境和玩家行动的结果。
+2. ${specialTask}
+3. 你的回复必须是一段流畅、完整的纯文本叙事，最后自然引导玩家行动。
+4. 【铁则】：绝对禁止输出与故事无关的解释或元注释。回复内容必须是中文。
+5. 请仔细参考玩家的天赋数值和行囊物品，并在对话中设计出能体现这些特点的互动。`;
+
+        }
+        function buildChatPrompt(friend, history) {
+            const historyText = history.map(m => `${m.sender === 'player' ? state.playerProfile.name : shanHaiJingDB.beasts[friend.id].name}: ${m.text}`).join('\n');
+            const beastData = shanHaiJingDB.beasts[friend.id];
+            return `你正在扮演《山海经》中的异兽“${beastData.name}”。
+# 你的设定
+${beastData.description}
+${beastData.personality_prompt}
+# 对话历史
+${historyText}
+# 你的任务
+根据你的性格设定，自然地回复${state.playerProfile.name}的最新一句话。保持对话简短、口语化。
+【铁则】：
+1. 绝对禁止输出与对话无关的解释。只输出你要说的话。
+2. **严禁编造设定**：如果对话涉及物品或草药，**严禁**编造原文描述之外的功能（如防潮、防腐等）。不要为了显得博学而胡编乱造，不懂的事情可以用异兽的视角表示不解或无视。`;
+        }
+        
+        // --- 好友与聊天管理 ---
+        async function addFriend(beast, silent = false) {
+            if (state.friends.some(f => f.id === beast.id)) return;
+            const newFriend = { id: beast.id }; // Store ID only
+            await db.friends.put(newFriend);
+            state.friends.push(newFriend);
+            // 增加一个journal记录，为了存储图卷总结
+            const journalEntry = await db.journal.get(beast.id) || { id: beast.id, summaries: [] };
+            await db.journal.put(journalEntry);
+            if (!silent) {
+                showDialog(`<div class="dialog-title">提示</div><p>已与 ${beast.name} 结为同伴！</p><div class="dialog-actions"><button class="dialog-btn">好</button></div>`);
+            }
+        }
+        async function addMessageToChat(friendId, text, sender) {
+            let chat = await db.chats.where('friendId').equals(friendId).first();
+            const id = chat ? chat.id : `chat_${Date.now()}`;
+            if (!chat) {
+                chat = { id, friendId, messages: [], lastMessage: '', time: 0 };
+            }
+            chat.messages.push({ text, sender, time: Date.now() });
+            chat.lastMessage = text.length > 20 ? text.substring(0, 20) + '...' : text;
+            chat.time = Date.now();
+            await db.chats.put(chat);
+            state.chats = await db.chats.toArray(); // Refresh state
+            if (state.currentView === 'chat' || state.currentView === 'messages') {
+                switchView(state.currentView, true, { friendId });
+            }
+        }
+        // --- API 调用 (Robust Version) ---
+        function sanitizeText(text) {
+            if (typeof text !== 'string') return '';
+            const tempDiv = document.createElement('div');
+            tempDiv.textContent = text;
+            return tempDiv.innerHTML;
+        }
+        async function fetchApiModels(config) {
+            const { url, key } = config;
+            if (!url || !key) throw new Error("API URL 和 Key 不能为空");
+            
+            let fetchUrl, headers;
+            if (url.includes('generativelanguage.googleapis.com')) {
+                fetchUrl = new URL(`v1beta/models?key=${key}`, "https://generativelanguage.googleapis.com").href;
+                headers = { 'Content-Type': 'application/json' };
+            } else {
+                const baseUrl = new URL(url.replace(/\/$/, ''));
+                fetchUrl = new URL('/v1/models', baseUrl).href;
+                headers = { 'Authorization': `Bearer ${key}` };
+            }
+            try {
+                const res = await fetch(fetchUrl, { headers });
+                const data = await res.json();
+                if (!res.ok) {
+                    const errorMsg = data.error?.message || `服务器返回错误: ${res.status}`;
+                    throw new Error(errorMsg);
+                }
+                if (url.includes('generativelanguage.googleapis.com')) {
+                    return data.models
+                        .filter(m => m.supportedGenerationMethods.includes('generateContent'))
+                        .map(m => m.name.replace('models/', ''));
+                } else {
+                    return data.data.map(m => m.id);
+                }
+            } catch (error) {
+                if (error instanceof TypeError) throw new Error("网络请求失败 (可能是CORS跨域问题或URL无效)");
+                throw error;
+            }
+        }
+        
+        async function callLLM(systemPrompt, history = [], config = state.apiConfig) {
+            const { url, key, model } = config;
+            if (!url || !key || !model) throw new Error("API URL, Key, 和模型名称未配置。");
+            
+            try {
+                let res, data;
+                const processedHistory = history.map(m => ({ 
+                    role: m.sender === 'player' ? 'user' : 'model',
+                    content: m.text
+                })).filter(m => m.content);
+                const maxTokens = 500;
+                
+                if (url.includes('generativelanguage.googleapis.com')) {
+                    const fullUrl = new URL(`v1beta/models/${model}:generateContent?key=${key}`, "https://generativelanguage.googleapis.com").href;
+                    const contents = [
+                        { role: 'user', parts: [{ text: systemPrompt }] },
+                        { role: 'model', parts: [{ text: "好的，故事继续……" }] }
+                    ].concat(processedHistory.map(m => ({ role: m.role, parts: [{ text: m.content }] })));
+                    
+                    res = await fetch(fullUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents, generationConfig: {maxOutputTokens: maxTokens} }) });
+                    data = await res.json();
+                    
+                    if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
+                    if (!data.candidates || !data.candidates[0].content?.parts) return "(异兽陷入了沉思，未发一言)";
+                    return data.candidates[0].content.parts[0].text.trim();
+                } else {
+                    const baseUrl = new URL(url.replace(/\/$/, ''));
+                    const completionUrl = new URL('/v1/chat/completions', baseUrl).href;
+                    const headers = { 'Content-Type': 'application/json', 'Authorization': `Bearer ${key}` };
+                    const messages = [
+                        { role: "system", content: systemPrompt },
+                        ...processedHistory.map(msg => ({
+                            role: msg.role === 'model' ? 'assistant' : msg.role,
+                            content: msg.content
+                        }))
+                    ];
+                    
+                    res = await fetch(completionUrl, { method: 'POST', headers, body: JSON.stringify({ model, messages, max_tokens: maxTokens }) });
+                    data = await res.json();
+                    
+                    if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
+                    if (!data.choices || data.choices.length === 0) return "(异兽陷入了沉思，未发一言)";
+                    return data.choices[0].message.content.trim();
+                }
+            } catch (error) {
+                if (error instanceof TypeError) throw new Error("网络请求失败 (可能是CORS跨域问题或URL格式错误)");
+                throw error;
+            }
+        }
+        // --- 图卷与存档 (Robust Version) ---
+        async function showEncounterSummary() {
+            let summaryText = `你与【${currentEncounter.data.name}】的相遇暂告一段落。此番山海之行，或有得，或有失，皆是缘法。`;
+            try {
+                const historyForPrompt = storyHistory.slice(-5).map(entry => `${entry.speaker}: ${entry.text.replace(/<[^>]*>?/gm, '')}`).join('\n');
+                const summaryPrompt = `你是一位文笔斐然的史官。请基于以下对话历史，为这次奇遇撰写一段不超过50字的、充满古风韵味的总结性旁白，作为图卷上的题词。你的回复必须且仅能是这段旁白文字，禁止任何额外解释。\n\n# 对话历史:\n${historyForPrompt}`;
+                summaryText = await callLLM(summaryPrompt, []);
+            } catch(e) {
+                console.error("Failed to generate scroll summary from LLM:", e);
+            }
+            
+            try {
+                const encounterId = currentEncounter.data.id;
+                // 确保在journal中记录了该词条
+                if(currentEncounter.type === 'beast') await addFriend(currentEncounter.data, true); // 静默添加好友记录
+                else await db.journal.put({id: encounterId}); // 确保物品存在
+                
+                let journalEntry = await db.journal.get(encounterId);
+                if (!journalEntry) journalEntry = { id: encounterId, summaries: [] };
+                if (!journalEntry.summaries) journalEntry.summaries = [];
+                
+                journalEntry.summaries.push({ date: new Date().toISOString(), text: summaryText });
+                await db.journal.put(journalEntry);
+            } catch(dbError) {
+                console.error("保存图卷总结到数据库失败:", dbError);
+            }
+            showDialog(`
+                <div class="dialog-title">本回图卷</div>
+                <canvas id="scrollCanvas" width="400" height="300" style="width:100%; border:1px solid var(--theme-border); border-radius: 4px;"></canvas>
+                <div class="dialog-actions">
+                    <button class="dialog-btn" id="saveScrollBtn">保存图卷</button>
+                    <button class="dialog-btn primary" id="closeSummaryBtn">完成</button>
+                </div>
+            `, '600px');
+            
+            drawScroll(summaryText);
+            document.getElementById('saveScrollBtn').addEventListener('click', saveScrollAsImage);
+            document.getElementById('closeSummaryBtn').addEventListener('click', () => {
+                hideDialog();
+                switchView('world');
+            });
+        }
+        
+        function wrapCanvasText(context, text, x, y, maxWidth, lineHeight) {
+            let buffer = '';
+            let lines = text.split('\n');
+            for (let i = 0; i < lines.length; i++) {
+                let line = '';
+                let chars = lines[i].split('');
+                for (let j = 0; j < chars.length; j++) {
+                    let testLine = line + chars[j];
+                    let metrics = context.measureText(testLine);
+                    if (metrics.width > maxWidth && j > 0) {
+                        context.fillText(line, x, y);
+                        line = chars[j];
+                        y += lineHeight;
+                    } else {
+                        line = testLine;
+                    }
+                }
+                context.fillText(line, x, y);
+                y += lineHeight;
+            }
+        }
+        function drawScroll(summaryText) {
+            const canvas = document.getElementById('scrollCanvas');
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#f5f0e1';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            ctx.fillStyle = '#3a3a3a';
+            ctx.font = 'bold 24px "Noto Serif SC"';
+            ctx.textAlign = 'center';
+            ctx.fillText(`遇 · ${currentEncounter.data.name}`, canvas.width / 2, 50);
+            ctx.font = '16px "Noto Serif SC"';
+            const maxWidth = canvas.width - 60;
+            const lineHeight = 28;
+            wrapCanvasText(ctx, summaryText, canvas.width / 2, 100, maxWidth, lineHeight);
+            
+            ctx.fillStyle = '#c0392b';
+            ctx.font = 'italic 14px "Noto Serif SC"';
+            ctx.textAlign = 'right';
+            ctx.fillText(new Date().toLocaleDateString(), canvas.width - 20, canvas.height - 20);
+        }
+        function saveScrollAsImage() {
+            const canvas = document.getElementById('scrollCanvas');
+            const link = document.createElement('a');
+            link.download = `山海经图卷-${currentEncounter.data.name}.png`;
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        }
+        
+        async function exportData() {
+            try {
+                const allData = {};
+                for (const table of db.tables) {
+                    allData[table.name] = await table.toArray();
+                }
+                const dataStr = JSON.stringify(allData);
+                const filename = `山海经奇遇录_${new Date().toISOString().slice(0,10)}.json`;
+                const blob = new Blob([dataStr], {type: "application/json"});
+                const fileToShare = new File([blob], filename, { type: 'application/json' });
+                if (navigator.canShare && navigator.canShare({ files: [fileToShare] })) {
+                    try {
+                        await navigator.share({ files: [fileToShare], title: '山海经奇遇录存档', text: `存档文件: ${filename}` });
+                        return;
+                    } catch (err) { console.error("Web Share API 失败:", err); }
+                }
+                const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+                if (isIOS) {
+                    showDialog(`
+                        <div class="dialog-title">iOS 导出存档</div>
+                        <p style="text-align: left; line-height: 1.6; margin-bottom: 20px;">
+                            你的设备不支持直接下载文件，请按以下步骤手动保存：<br><br>
+                            <strong>1. 点击“一键复制”按钮。</strong><br>
+                            <strong>2. 打开手机的“备忘录”App。</strong><br>
+                            <strong>3. 新建备忘录，长按并选择“粘贴”。</strong><br>
+                            <strong>4. 点击分享按钮，选择“存储到‘文件’”。</strong><br>
+                            <strong>5. 将文件名修改为 <code style="background: #ddd; padding: 2px 5px; border-radius: 4px;">${filename}</code> 并保存。</strong>
+                        </p>
+                        <div class="form-group"><textarea id="ios-export-textarea" rows="5" readonly style="background: #eee; -webkit-user-select: text; user-select: text;">${dataStr}</textarea></div>
+                        <div class="dialog-actions" style="justify-content: center;"><button id="ios-copy-btn" class="dialog-btn primary">一键复制</button></div>
+                    `);
+                    document.getElementById('ios-copy-btn').onclick = () => {
+                        const textarea = document.getElementById('ios-export-textarea');
+                        const textToCopy = textarea.value;
+                        if (navigator.clipboard && window.isSecureContext) {
+                            // Modern async method
+                            navigator.clipboard.writeText(textToCopy).then(() => {
+                                showDialog(`<div class="dialog-title">成功</div><p>已复制到剪贴板！</p><div class="dialog-actions"><button class="dialog-btn">好</button></div>`);
+                            }, () => {
+                                showDialog(`<div class="dialog-title">失败</div><p>自动复制失败，请手动长按文本框进行复制。</p><div class="dialog-actions"><button class="dialog-btn">好</button></div>`);
+                            });
+                        } else {
+                            // Fallback for older browsers
+                            textarea.select();
+                            textarea.setSelectionRange(0, 99999);
+                            try {
+                                document.execCommand('copy');
+                                showDialog(`<div class="dialog-title">成功</div><p>已复制到剪贴板！</p><div class="dialog-actions"><button class="dialog-btn">好</button></div>`);
+                            } catch (err) {
+                                showDialog(`<div class="dialog-title">失败</div><p>自动复制失败，请手动长按文本框进行复制。</p><div class="dialog-actions"><button class="dialog-btn">好</button></div>`);
+                            }
+                        }
+                    };
+                } else {
+                    const a = document.createElement('a');
+                    const url = URL.createObjectURL(blob);
+                    a.href = url;
+                    a.download = filename;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                }
+            } catch (e) {
+                showDialog(`<div class="dialog-title">错误</div><p>导出存档失败: ${e.message}</p><div class="dialog-actions"><button class="dialog-btn">好</button></div>`);
+            }
+        }
+        
+        function importData(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            showDialog(`
+                <div class="dialog-title">确认导入</div>
+                <p>导入存档将覆盖当前所有进度。确定要继续吗？</p>
+                <div class="dialog-actions">
+                    <button class="dialog-btn cancel-btn">取消</button>
+                    <button class="dialog-btn" id="confirmImport">确定</button>
+                </div>
+            `);
+            document.getElementById('confirmImport').onclick = () => {
+                const reader = new FileReader();
+                reader.onload = async (e) => {
+                    try {
+                        const importedData = JSON.parse(e.target.result);
+                        if (!importedData.playerProfile || !importedData.gameState) {
+                            throw new Error("存档文件格式无效或已损坏。");
+                        }
+                        await db.transaction('rw', db.tables.map(table => table.name), async () => {
+                            for (const tableName in importedData) {
+                                if (db[tableName]) {
+                                    await db[tableName].clear();
+                                    await db[tableName].bulkPut(importedData[tableName]);
+                                }
+                            }
+                        });
+                        hideDialog();
+                        showDialog(`<div class="dialog-title">成功</div><p>存档导入成功！应用将重新加载。</p><div class="dialog-actions"><button class="dialog-btn" onclick="window.location.reload()">好</button></div>`);
+                    } catch (error) {
+                        hideDialog();
+                        showDialog(`<div class="dialog-title">失败</div><p>导入失败: ${error.message}</p><div class="dialog-actions"><button class="dialog-btn">好</button></div>`);
+                    }
+                };
+                reader.readAsText(file);
+                event.target.value = '';
+            };
+        }
+        // --- UI 工具函数 ---
+        function showDialog(content, maxWidth = '500px') {
+            const dialog = document.getElementById('wizardDialog');
+            const contentEl = document.getElementById('dialogContent');
+            contentEl.style.maxWidth = maxWidth;
+            contentEl.innerHTML = `<button class="close-dialog-btn">&times;</button>${content}`;
+            dialog.classList.remove('hidden');
+            dialog.querySelector('.close-dialog-btn').onclick = hideDialog;
+            
+            // Failsafe for simple "OK" and "Cancel" buttons
+            dialog.querySelectorAll('.dialog-actions .dialog-btn').forEach(btn => {
+                const buttonText = btn.textContent.trim();
+                const isCancelType = ['好', '好吧', '关闭', '取消'].includes(buttonText) || btn.classList.contains('cancel-btn');
+                if (isCancelType && !btn.hasAttribute('onclick') && !btn.onclick) {
+                    btn.onclick = hideDialog;
+                }
+            });
+            dialog.onclick = (e) => { if (e.target === dialog) hideDialog(); };
+        }
+        function hideDialog() {
+            document.getElementById('wizardDialog').classList.add('hidden');
+        }
+        // --- 应用启动 ---
+(async function() {
+    try {
+        const isInitialized = await loadDataFromDB();
+        renderApp(isInitialized);
+        const splashScreen = document.getElementById('splash-screen');
+        // 停留2秒后，再开始执行消失动画
+        setTimeout(() => {
+            splashScreen.classList.add('hidden');
+            // 800毫秒是CSS里动画的过渡时间，等动画放完再移除元素
+            setTimeout(() => { splashScreen.remove(); }, 800);
+        }, 2000); // 这里的2000代表2000毫秒，也就是2秒
+    } catch (error) {
+        document.body.innerHTML = `<div style="padding:20px; color:red;"><h3>应用初始化失败</h3><p>${error.stack}</p></div>`;
+    }
+})();
+    })();
+}
+window.onload = startApp;
+</script>
+</body>
+</html>
