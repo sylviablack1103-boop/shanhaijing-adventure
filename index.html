@@ -7,11 +7,16 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title>山海经·奇遇录</title>
     <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&display=swap" rel="stylesheet">
-    <script src="https://cdn.bootcdn.net/ajax/libs/dexie/3.2.4/dexie.min.js"></script>
+   <link rel="stylesheet" href="https://npm.elemecdn.com/font-awesome@4.7.0/css/font-awesome.min.css">
+<link rel="stylesheet" href="https://npm.elemecdn.com/lxgw-wenkai-screen-webfont/style.css">
+<style>
+    /* 强制应用古风字体，并平滑渲染 */
+    body, html { 
+        font-family: "LXGW WenKai Screen", serif !important; 
+        -webkit-font-smoothing: antialiased;
+    }
+</style>
+<script src="https://npm.elemecdn.com/dexie/dist/dexie.min.js"></script>
 </head>
 <body>
     <div id="splash-screen">
@@ -1902,18 +1907,30 @@ ${historyText}
         }
         // --- 应用启动 ---
 (async function() {
+    // 【保底逻辑】无论发生什么，5秒后必须“开门”进入游戏
+    const forceOpenDoor = setTimeout(() => {
+        const splash = document.getElementById('splash-screen');
+        if (splash) {
+            splash.classList.add('hidden');
+            setTimeout(() => splash.remove(), 800);
+        }
+    }, 5000);
+
     try {
         const isInitialized = await loadDataFromDB();
         renderApp(isInitialized);
         const splashScreen = document.getElementById('splash-screen');
-        // 停留2秒后，再开始执行消失动画
-        setTimeout(() => {
-            splashScreen.classList.add('hidden');
-            // 800毫秒是CSS里动画的过渡时间，等动画放完再移除元素
-            setTimeout(() => { splashScreen.remove(); }, 800);
-        }, 2000); // 这里的2000代表2000毫秒，也就是2秒
+        if (splashScreen) {
+            setTimeout(() => {
+                clearTimeout(forceOpenDoor); // 正常加载完成，取消保底定时器
+                splashScreen.classList.add('hidden');
+                setTimeout(() => { splashScreen.remove(); }, 800);
+            }, 2000);
+        }
     } catch (error) {
-        document.body.innerHTML = `<div style="padding:20px; color:red;"><h3>应用初始化失败</h3><p>${error.stack}</p></div>`;
+        // 如果数据库报错，也要移除加载层才能看到错误
+        document.getElementById('splash-screen')?.remove();
+        document.body.innerHTML = `<div style="padding:20px; color:#c0392b;"><h3>山海感应受阻</h3><p>${error.message}</p ></div>`;
     }
 })();
     })();
