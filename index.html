@@ -294,7 +294,13 @@ function startApp() {
             ]);
             state = {
                 playerProfile: playerProfile || null,
-                apiConfig: apiConfig || { id:'main', provider: 'Google', url: '', key: '', model: '' },
+apiConfig: apiConfig || { 
+    id:'main', 
+    provider: 'SiliconFlow', 
+    url: 'https://shanhai-backend.sylviablack1103.workers.dev', 
+    key: '', 
+    model: 'deepseek-ai/DeepSeek-V3' 
+},
                 gameState: gameState || { id:'main', inventory: ["item_zhuyu", "item_migu"], morality: 0 },
                 friends: friends || [],
                 chats: chats || [],
@@ -1229,7 +1235,11 @@ function startApp() {
                 const thinkingContentDiv = thinkingEntry.querySelector('.entry-text');
                 
                 try {
-                    if (!state.apiConfig.key) throw new Error("API未配置，请在“我”页面进行设置。");
+                    // 如果用的是你的默认后端，没填 Key 也不报错
+const isDefaultWorker = state.apiConfig.url.includes('sylviablack1103.workers.dev');
+if (!state.apiConfig.key && !isDefaultWorker) {
+    throw new Error("API未配置，请在“我”页面进行设置。");
+}
                     
                     let response = await callLLM(prompt, []);
                     
@@ -1584,55 +1594,92 @@ ${historyText}
             }
         }
         
-        async function callLLM(systemPrompt, history = [], config = state.apiConfig) {
-            const { url, key, model } = config;
-            if (!url || !key || !model) throw new Error("API URL, Key, 和模型名称未配置。");
-            
-            try {
-                let res, data;
-                const processedHistory = history.map(m => ({ 
-                    role: m.sender === 'player' ? 'user' : 'model',
-                    content: m.text
-                })).filter(m => m.content);
-                const maxTokens = 500;
-                
-                if (url.includes('generativelanguage.googleapis.com')) {
-                    const fullUrl = new URL(`v1beta/models/${model}:generateContent?key=${key}`, "https://generativelanguage.googleapis.com").href;
-                    const contents = [
-                        { role: 'user', parts: [{ text: systemPrompt }] },
-                        { role: 'model', parts: [{ text: "好的，故事继续……" }] }
-                    ].concat(processedHistory.map(m => ({ role: m.role, parts: [{ text: m.content }] })));
-                    
-                    res = await fetch(fullUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents, generationConfig: {maxOutputTokens: maxTokens} }) });
-                    data = await res.json();
-                    
-                    if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
-                    if (!data.candidates || !data.candidates[0].content?.parts) return "(异兽陷入了沉思，未发一言)";
-                    return data.candidates[0].content.parts[0].text.trim();
-                } else {
-                    const baseUrl = new URL(url.replace(/\/$/, ''));
-                    const completionUrl = new URL('/v1/chat/completions', baseUrl).href;
-                    const headers = { 'Content-Type': 'application/json', 'Authorization': `Bearer ${key}` };
-                    const messages = [
-                        { role: "system", content: systemPrompt },
-                        ...processedHistory.map(msg => ({
-                            role: msg.role === 'model' ? 'assistant' : msg.role,
-                            content: msg.content
-                        }))
-                    ];
-                    
-                    res = await fetch(completionUrl, { method: 'POST', headers, body: JSON.stringify({ model, messages, max_tokens: maxTokens }) });
-                    data = await res.json();
-                    
-                    if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
-                    if (!data.choices || data.choices.length === 0) return "(异兽陷入了沉思，未发一言)";
-                    return data.choices[0].message.content.trim();
-                }
-            } catch (error) {
-                if (error instanceof TypeError) throw new Error("网络请求失败 (可能是CORS跨域问题或URL格式错误)");
-                throw error;
-            }
+      async function callLLM(systemPrompt, history = [], config = state.apiConfig) {
+    const { url, key, model } = config;
+    const defaultUrl = "https://shanhai-backend.sylviablack1103.workers.dev"; // 你的默认后端地址
+
+    // 【新增逻辑：薅羊毛防御计数器】
+    // 仅当用户使用你的默认地址且没填 Key 时触发
+    if (url === defaultUrl && !key) {
+        let usageCount = parseInt(localStorage.getItem('shanhai_usage_count') || '0');
+        if (usageCount >= 5) {
+            throw new Error("【体验上限】您已免费试用 5 次山海奇遇。为了保护作者额度，请在“人物志”中配置您自己的 API URL 和 密钥 后继续探索。");
         }
+    }
+
+    if (!url || !model) throw new Error("API URL 和模型名称未配置。");
+    
+    try {
+        let res, data;
+        const maxTokens = 500;
+        const isGoogle = url.includes('generativelanguage.googleapis.com');
+
+        if (isGoogle) {
+            // --- 模式 A：Google 官方格式 ---
+            const fullUrl = new URL(`v1beta/models/${model}:generateContent?key=${key}`, "https://generativelanguage.googleapis.com").href;
+            const contents = [
+                { role: 'user', parts: [{ text: systemPrompt }] },
+                { role: 'model', parts: [{ text: "好的，故事继续……" }] }
+            ].concat(history.map(m => ({ 
+                role: m.sender === 'player' ? 'user' : 'model',
+                parts: [{ text: m.text }] 
+            })));
+
+            res = await fetch(fullUrl, { 
+                method: 'POST', 
+                headers: { 'Content-Type': 'application/json' }, 
+                body: JSON.stringify({ contents, generationConfig: { maxOutputTokens: maxTokens } }) 
+            });
+            data = await res.json();
+            if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
+            
+            // 【成功调用后：累加计数】
+            if (url === defaultUrl && !key) {
+                let current = parseInt(localStorage.getItem('shanhai_usage_count') || '0');
+                localStorage.setItem('shanhai_usage_count', (current + 1).toString());
+            }
+
+            return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "(异兽陷入了沉思)";
+
+        } else {
+            // --- 模式 B：OpenAI / 硅基流动 / Cloudflare 中转格式 ---
+            const headers = { 'Content-Type': 'application/json' };
+            if (key) { headers['Authorization'] = `Bearer ${key}`; }
+
+            const messages = [
+                { role: "system", content: systemPrompt },
+                ...history.map(msg => ({
+                    role: msg.sender === 'player' ? 'user' : 'assistant',
+                    content: msg.text
+                }))
+            ];
+
+            let fetchUrl = url;
+            if (!url.includes('/chat/completions') && !url.includes('workers.dev')) {
+                fetchUrl = new URL('/v1/chat/completions', url).href;
+            }
+
+            res = await fetch(fetchUrl, { 
+                method: 'POST', 
+                headers, 
+                body: JSON.stringify({ model, messages, max_tokens: maxTokens }) 
+            });
+            data = await res.json();
+            if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
+
+            // 【成功调用后：累加计数】
+            if (url === defaultUrl && !key) {
+                let current = parseInt(localStorage.getItem('shanhai_usage_count') || '0');
+                localStorage.setItem('shanhai_usage_count', (current + 1).toString());
+            }
+
+            return data.choices?.[0]?.message?.content?.trim() || "(异兽陷入了沉思)";
+        }
+    } catch (error) {
+        console.error("API 调用失败:", error);
+        throw error;
+    }
+}
         // --- 图卷与存档 (Robust Version) ---
         async function showEncounterSummary() {
             let summaryText = `你与【${currentEncounter.data.name}】的相遇暂告一段落。此番山海之行，或有得，或有失，皆是缘法。`;
