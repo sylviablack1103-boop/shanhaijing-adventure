@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>山海·创作台</title>
+    <link href="https://fontsapi.zeoseven.com/292/main/result.css" onload="this.rel='stylesheet'" rel="preload" as="style" crossorigin />
+    <noscript><link rel="stylesheet" href="https://fontsapi.zeoseven.com/292/main/result.css" /></noscript>
+    <style>
+        :root {
+            --bg:        #f5f0e1;
+            --ink:       #3a3a3a;
+            --ink-light: #585858;
+            --accent:    #c0392b;
+            --accent-dk: #a52a2a;
+            --border:    rgba(58,58,58,0.2);
+            --font:      'LXGW WenKai','KaiTi','STKaiti','SimSun',serif;
+        }
+        *{ margin:0; padding:0; box-sizing:border-box; font-family:var(--font); }
+
+        body{
+            min-height:100vh;
+            background-color:var(--bg);
+            background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='400' height='400' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+            color:var(--ink);
+            display:flex; flex-direction:column; align-items:center;
+            padding:32px 14px 60px;
+        }
+
+        .header{ text-align:center; margin-bottom:28px; }
+        .header h1{ font-size:2em; letter-spacing:6px; color:var(--accent); }
+        .header p{ margin-top:6px; font-size:.9em; color:var(--ink-light); letter-spacing:2px; }
+        .divider{ width:100px; height:1px; background:linear-gradient(to right,transparent,var(--accent),transparent); margin:12px auto 0; }
+
+        .card{
+            width:100%; max-width:700px;
+            background:rgba(255,255,255,.45);
+            border:1px solid var(--border); border-radius:10px;
+            padding:22px 22px 18px; margin-bottom:16px;
+            box-shadow:0 2px 12px rgba(0,0,0,.06);
+        }
+        .card-title{
+            font-size:.95em; font-weight:bold; color:var(--accent);
+            margin-bottom:12px; letter-spacing:2px;
+            display:flex; align-items:center; gap:8px;
+        }
+        .card-title::before{ content:''; display:inline-block; width:4px; height:14px; background:var(--accent); border-radius:2px; }
+
+        textarea, input[type=text]{
+            width:100%; background:rgba(255,255,255,.65);
+            border:1px solid var(--border); border-radius:6px;
+            padding:10px 12px; font-family:var(--font); font-size:1em;
+            color:var(--ink); line-height:1.8; letter-spacing:1px;
+            transition:border-color .2s;
+        }
+        textarea:focus, input[type=text]:focus{ outline:none; border-color:var(--accent); }
+        textarea{ resize:vertical; min-height:90px; }
+        .hint{ font-size:.8em; color:var(--ink-light); margin-top:6px; opacity:.8; }
+        .row{ display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px; }
+        @media(max-width:500px){ .row{ grid-template-columns:1fr; } }
+        .field label{ display:block; font-size:.85em; font-weight:bold; margin-bottom:5px; letter-spacing:1px; }
+
+        .btn-main{
+            display:flex; align-items:center; justify-content:center; gap:8px;
+            width:100%; padding:13px;
+            background:var(--accent); color:white; border:none; border-radius:8px;
+            font-family:var(--font); font-size:1.05em; font-weight:bold;
+            letter-spacing:3px; cursor:pointer; transition:background .2s,transform .1s;
+        }
+        .btn-main:hover:not(:disabled){ background:var(--accent-dk); }
+        .btn-main:active:not(:disabled){ transform:scale(.98); }
+        .btn-main:disabled{ opacity:.5; cursor:not-allowed; }
+
+        /* ── 遭遇区 ── */
+        #encounterWrap{
+            width:100%; max-width:700px;
+            display:none; flex-direction:column; gap:0;
+        }
+        #encounterWrap.visible{ display:flex; }
+
+        .encounter-card{
+            background:rgba(255,255,255,.45);
+            border:1px solid var(--border); border-radius:10px 10px 0 0;
+            padding:18px 18px 14px;
+            box-shadow:0 2px 12px rgba(0,0,0,.06);
+            position:relative; overflow:hidden;
+        }
+        .encounter-card::before,.encounter-card::after{
+            content:''; position:absolute;
+            width:16px; height:16px; border-color:var(--accent); border-style:solid; opacity:.3;
+        }
+        .encounter-card::before{ top:8px; left:8px; border-width:2px 0 0 2px; }
+        .encounter-card::after{ bottom:8px; right:8px; border-width:0 2px 2px 0; }
+
+        /* 异兽名称标题 */
+        .beast-header{
+            font-size:.85em; font-weight:bold; color:var(--accent);
+            letter-spacing:2px; opacity:.75; margin-bottom:12px;
+        }
+
+        #storyPanel{
+            max-height:52vh; overflow-y:auto;
+            display:flex; flex-direction:column; gap:10px;
+            padding-right:4px;
+            scrollbar-width:thin; scrollbar-color:rgba(192,57,43,.3) transparent;
+        }
+        #storyPanel::-webkit-scrollbar{ width:4px; }
+        #storyPanel::-webkit-scrollbar-thumb{ background:rgba(192,57,43,.3); border-radius:2px; }
+
+        .entry{
+            max-width:90%; padding:10px 14px; border-radius:6px;
+            line-height:1.9; letter-spacing:1px; font-size:1em;
+            animation:fadeUp .4s ease; word-break:break-all;
+            border:1px solid transparent;
+        }
+        .entry.narrator{
+            align-self:flex-start;
+            background:rgba(255,255,255,.65); border-color:rgba(0,0,0,.06);
+        }
+        .entry.beast{
+            align-self:flex-end;
+            background:rgba(192,57,43,.07); border-color:rgba(192,57,43,.18);
+        }
+        .entry.player{
+            align-self:center; width:100%; text-align:center;
+            background:transparent; color:var(--ink-light); font-size:.9em;
+            border-top:1px dashed var(--border); border-bottom:1px dashed var(--border);
+            border-radius:0; padding:8px 10px;
+        }
+        .entry-name{ font-size:.8em; font-weight:bold; color:var(--accent); margin-bottom:4px; }
+        @keyframes fadeUp{ from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+
+        .cursor::after{ content:'▋'; animation:blink 1s step-start infinite; color:var(--accent); margin-left:2px; }
+        @keyframes blink{ 50%{opacity:0} }
+
+        .thinking-row{ display:flex; align-items:center; gap:8px; color:var(--ink-light); font-size:.88em; letter-spacing:1px; font-style:italic; }
+        .dot-wave span{ display:inline-block; width:5px; height:5px; background:var(--accent); border-radius:50%; animation:wave 1.2s ease-in-out infinite; margin:0 2px; }
+        .dot-wave span:nth-child(2){ animation-delay:.15s; }
+        .dot-wave span:nth-child(3){ animation-delay:.30s; }
+        @keyframes wave{ 0%,60%,100%{transform:translateY(0)} 30%{transform:translateY(-5px)} }
+
+        /* 输入栏 — 紧贴故事卡下方 */
+        .input-bar{
+            display:flex; gap:8px; align-items:center;
+            background:rgba(245,240,225,.92);
+            border:1px solid var(--border); border-top:none;
+            border-radius:0 0 10px 10px;
+            padding:10px 14px;
+            box-shadow:0 4px 12px rgba(0,0,0,.06);
+        }
+        .input-bar input{
+            flex:1; border:none; background:transparent;
+            padding:4px 2px; font-size:1em;
+        }
+        .input-bar input:focus{ outline:none; }
+        .btn-send{
+            padding:8px 16px; background:var(--accent); color:white;
+            border:none; border-radius:6px; font-family:var(--font);
+            font-size:.9em; font-weight:bold; letter-spacing:1px; cursor:pointer;
+            transition:background .2s; white-space:nowrap; flex-shrink:0;
+        }
+        .btn-send:hover:not(:disabled){ background:var(--accent-dk); }
+        .btn-send:disabled{ opacity:.5; cursor:not-allowed; }
+
+        /* 快捷动作 */
+        .quick-actions{
+            width:100%; max-width:700px;
+            display:none; gap:8px; margin-top:10px; flex-wrap:wrap;
+        }
+        .quick-actions.visible{ display:flex; }
+        .quick-btn{
+            padding:7px 14px; background:transparent;
+            border:1px solid var(--border); border-radius:20px;
+            font-family:var(--font); font-size:.85em; color:var(--ink-light);
+            cursor:pointer; transition:all .2s; letter-spacing:1px;
+        }
+        .quick-btn:hover{ border-color:var(--accent); color:var(--accent); background:rgba(192,57,43,.04); }
+
+        .btn-reset{
+            width:100%; max-width:700px; padding:9px; margin-top:12px;
+            background:transparent; border:1px solid var(--border); border-radius:6px;
+            font-family:var(--font); font-size:.82em; color:var(--ink-light);
+            cursor:pointer; letter-spacing:1px; transition:all .2s; display:none;
+        }
+        .btn-reset:hover{ border-color:var(--accent); color:var(--accent); }
+
+        details{ margin-top:12px; }
+        summary{ font-size:.82em; color:var(--ink-light); cursor:pointer; letter-spacing:1px; user-select:none; }
+        summary:hover{ color:var(--accent); }
+        .settings-inner{ margin-top:10px; padding-top:10px; border-top:1px dashed var(--border); display:flex; flex-direction:column; gap:9px; }
+        .settings-inner label{ font-size:.83em; margin-bottom:3px; display:block; }
+        input[type=password]{ width:100%; background:rgba(255,255,255,.65); border:1px solid var(--border); border-radius:6px; padding:10px 12px; font-family:var(--font); font-size:1em; color:var(--ink); transition:border-color .2s; }
+        input[type=password]:focus{ outline:none; border-color:var(--accent); }
+        select{ width:100%; background:rgba(255,255,255,.65); border:1px solid var(--border); border-radius:6px; padding:10px 12px; font-family:var(--font); font-size:1em; color:var(--ink); transition:border-color .2s; cursor:pointer; }
+        select:focus{ outline:none; border-color:var(--accent); }
+        .model-row{ display:flex; gap:8px; align-items:flex-end; }
+        .model-row select{ flex:1; }
+        .btn-fetch{ padding:10px 14px; background:transparent; border:1px solid var(--border); border-radius:6px; font-family:var(--font); font-size:.85em; color:var(--ink-light); cursor:pointer; white-space:nowrap; transition:all .2s; flex-shrink:0; }
+        .btn-fetch:hover{ border-color:var(--accent); color:var(--accent); }
+        .btn-fetch:disabled{ opacity:.5; cursor:not-allowed; }
+
+        footer{ margin-top:32px; font-size:.75em; color:var(--ink-light); opacity:.5; letter-spacing:1px; text-align:center; line-height:1.9; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>山海·创作台</h1>
+    <p>将学生的创作，化为山海的传说</p>
+    <div class="divider"></div>
+</div>
+
+<!-- 录入卡片 -->
+<div class="card" id="inputCard">
+    <div class="card-title">录入学生创作</div>
+    <div class="row">
+        <div class="field">
+            <label>异兽名称</label>
+            <input type="text" id="beastName" placeholder="例：轰轰" maxlength="12">
+        </div>
+        <div class="field">
+            <label>创作者（可选）</label>
+            <input type="text" id="authorName" placeholder="例：小明" maxlength="10">
+        </div>
+    </div>
+    <div class="field">
+        <label>仿写原文</label>
+        <textarea id="beastText" placeholder="有兽焉，其状如猫，其音如鼓，其名曰轰轰，见则大雨……"></textarea>
+        <div class="hint">将学生仿写的山海经原文粘贴于此</div>
+    </div>
+    <details>
+        <summary>⚙ 接口设置（教师专用）</summary>
+        <div class="settings-inner">
+            <div><label>API 地址</label><input type="text" id="apiUrl" value="https://api.siliconflow.cn/v1"></div>
+            <div>
+                <label>API Key</label>
+                <input type="password" id="apiKey" value="sk-gtlkdlbiyrfvpqltcygdxrathvqieissqpnyudtcgcmmfkan" autocomplete="off">
+            </div>
+            <div>
+                <label>模型</label>
+                <div class="model-row">
+                    <select id="apiModel">
+                        <option value="Qwen/Qwen2.5-32B-Instruct">Qwen2.5-32B-Instruct</option>
+                    </select>
+                    <button class="btn-fetch" id="fetchModelBtn" onclick="fetchModels()">获取模型</button>
+                </div>
+            </div>
+        </div>
+    </details>
+</div>
+
+<div style="width:100%;max-width:700px;margin-bottom:16px;" id="startWrap">
+    <button class="btn-main" id="startBtn" onclick="startEncounter()">✦ 踏入山海</button>
+</div>
+
+<!-- 遭遇区（多轮） -->
+<div id="encounterWrap">
+    <div class="encounter-card">
+        <div class="beast-header" id="beastHeader"></div>
+        <div id="storyPanel"></div>
+    </div>
+    <div class="input-bar">
+        <input type="text" id="chatInput" placeholder="观察它、与它对话、给予它……"
+               maxlength="60" onkeydown="if(event.key==='Enter')sendMessage()">
+        <button class="btn-send" id="sendBtn" onclick="sendMessage()">发送</button>
+    </div>
+</div>
+
+<!-- 快捷动作按钮 -->
+<div class="quick-actions" id="quickActions">
+    <button class="quick-btn" onclick="quickSend('仔细观察它的样子')">👁 观察</button>
+    <button class="quick-btn" onclick="quickSend('你好，我是过路之人')">💬 打招呼</button>
+    <button class="quick-btn" onclick="quickSend('它发出了什么声音？')">🔊 聆听</button>
+    <button class="quick-btn" onclick="quickSend('试着靠近它')">🐾 靠近</button>
+</div>
+
+<button class="btn-reset" id="resetBtn" onclick="resetAll()">↺ 换一位同学的异兽</button>
+
+<footer>
+    山海·灵境 配套课堂工具 &nbsp;|&nbsp; 内容由大语言模型生成，仅供课堂演示
+</footer>
+
+<script>
+let conversationHistory = [];
+let beastContext = {};
+let isGenerating  = false;
+
+// ── Prompts ──
+function buildSystemPrompt(name, text, author) {
+    const note = author ? `（此为学生 ${author} 创作的异兽）` : '';
+    return `你是《山海·灵境》专属叙事者，精通《山海经》文风。
+当前异兽名为"${name}"${note}，原文如下：
+【${text}】
+
+━━━ 核心规则 ━━━
+
+【角色规则】
+· 玩家【观察/靠近/聆听】等环境行为 → 你扮演说书人，第三视角旁白描述。
+· 玩家【说话/对话/问/答】→ 你直接扮演异兽，用第一人称发言。
+· 两种角色不可在同一段混用。
+
+【内容规则】
+· 异兽所有特征（外貌/声音/能力/预兆）必须100%依据原文，不得杜撰。
+· 原文未载之处，用沉默、躲避或环境暗示处理，绝不添加。
+· 禁止法术光效、御剑、阵法等仙侠元素。
+· 禁止AI元语言。
+
+【文风规则】
+· 半文半白，典雅古朴，禁止现代网络用语。
+· 疏离克制，言有尽而意无穷，禁止矫饰堆砌。
+· 旁白用第二人称"你"带入临场感；异兽发言用第一人称。
+
+【格式规则】
+· 单次回复严格控制在80字以内。
+· 只输出正文，不输出标题、括号说明或元注释。
+· 不替玩家做决定，结尾留白。`;
+}
+
+// ── API ──
+async function callStream(messages, onDelta, onDone) {
+    const url   = document.getElementById('apiUrl').value.trim();
+    const key   = document.getElementById('apiKey').value.trim();
+    const model = document.getElementById('apiModel').value;
+
+    const res = await fetch(`${url}/chat/completions`, {
+        method:'POST',
+        headers:{'Content-Type':'application/json','Authorization':`Bearer ${key}`},
+        body:JSON.stringify({ model, max_tokens:200, temperature:0.85, stream:true, messages })
+    });
+    if (!res.ok) { const e=await res.json().catch(()=>({})); throw new Error(e.error?.message||`HTTP ${res.status}`); }
+
+    const reader=res.body.getReader(), decoder=new TextDecoder();
+    let full='';
+    while(true){
+        const {done,value}=await reader.read();
+        if(done) break;
+        for(const line of decoder.decode(value,{stream:true}).split('\n')){
+            if(!line.startsWith('data: ')) continue;
+            const d=line.slice(6).trim();
+            if(d==='[DONE]'){ onDone(full); return; }
+            try{ const delta=JSON.parse(d).choices?.[0]?.delta?.content||''; full+=delta; onDelta(delta,full); }catch{}
+        }
+    }
+    onDone(full);
+}
+
+async function fetchModels() {
+    const url = document.getElementById('apiUrl').value.trim();
+    const key = document.getElementById('apiKey').value.trim();
+    const btn = document.getElementById('fetchModelBtn');
+    const sel = document.getElementById('apiModel');
+    if (!url || !key) { alert('请先填写 API 地址和 Key'); return; }
+    btn.disabled = true; btn.textContent = '获取中…';
+    try {
+        const res = await fetch(`${url}/models`, {
+            headers: { 'Authorization': `Bearer ${key}` }
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const models = (data.data || []).map(m => m.id).filter(Boolean).sort();
+        if (!models.length) throw new Error('未获取到任何模型');
+        const current = sel.value;
+        sel.innerHTML = models.map(m => `<option value="${m}"${m===current?' selected':''}>${m}</option>`).join('');
+        if (!sel.value && models.length) sel.value = models[0];
+    } catch(e) {
+        alert('获取模型失败：' + e.message);
+    } finally {
+        btn.disabled = false; btn.textContent = '获取模型';
+    }
+}
+
+// ── UI ──
+const $ = id => document.getElementById(id);
+function scrollPanel(){ const p=$('storyPanel'); p.scrollTop=p.scrollHeight; }
+
+function esc(s){ const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+
+function addEntry(type, text, speakerName){
+    const wrap=document.createElement('div');
+    wrap.className=`entry ${type}`;
+    if(speakerName){ const n=document.createElement('div'); n.className='entry-name'; n.textContent=speakerName; wrap.appendChild(n); }
+    const t=document.createElement('div');
+    t.innerHTML=esc(text);
+    wrap.appendChild(t);
+    $('storyPanel').appendChild(wrap);
+    scrollPanel();
+    return t;
+}
+
+function addThinkingEl(){
+    const w=document.createElement('div');
+    w.className='entry narrator'; w.id='thinkEl';
+    w.innerHTML=`<div class="thinking-row"><span>凝神感应中</span><div class="dot-wave"><span></span><span></span><span></span></div></div>`;
+    $('storyPanel').appendChild(w); scrollPanel(); return w;
+}
+
+function lock(v){ isGenerating=v; $('sendBtn').disabled=v; $('chatInput').disabled=v; }
+
+// ── 开场 ──
+async function startEncounter(){
+    const name=$('beastName').value.trim();
+    const text=$('beastText').value.trim();
+    const author=$('authorName').value.trim();
+    if(!name||!text){ shake($('startBtn')); return; }
+
+    beastContext={name,text,author};
+    conversationHistory=[];
+
+    $('inputCard').style.display='none';
+    $('startWrap').style.display='none';
+    $('encounterWrap').classList.add('visible');
+    $('quickActions').classList.add('visible');
+    $('resetBtn').style.display='block';
+    $('beastHeader').textContent=`── 遭遇：${name} ──`;
+
+    const sys=buildSystemPrompt(name,text,author);
+    const opening=`请生成初遇"${name}"的开场叙事：描述游历者在山野中第一眼看到这只异兽的瞬间。`;
+    lock(true);
+    const th=addThinkingEl();
+
+    try{
+        let first=true, td;
+        await callStream(
+            [{role:'system',content:sys},{role:'user',content:opening}],
+            (_,full)=>{ if(first){ th.remove(); td=addEntry('narrator','',null); td.classList.add('cursor'); first=false; } td.textContent=full; scrollPanel(); },
+            full=>{ if(td) td.classList.remove('cursor');
+                conversationHistory.push({role:'user',content:opening});
+                conversationHistory.push({role:'assistant',content:full}); }
+        );
+    }catch(e){ th.remove(); addEntry('narrator',`感应失败：${e.message}`,null); }
+    finally{ lock(false); $('chatInput').focus(); }
+}
+
+// ── 多轮发送 ──
+function quickSend(text){ $('chatInput').value=text; sendMessage(); }
+
+async function sendMessage(){
+    if(isGenerating) return;
+    const input=$('chatInput');
+    const msg=input.value.trim();
+    if(!msg) return;
+    input.value='';
+
+    addEntry('player',`[ ${msg} ]`,null);
+
+    // 历史压缩
+    if(conversationHistory.length>20) conversationHistory=conversationHistory.slice(-16);
+
+    const sys=buildSystemPrompt(beastContext.name,beastContext.text,beastContext.author);
+    const messages=[{role:'system',content:sys},...conversationHistory,{role:'user',content:msg}];
+
+    // 判断气泡类型：含对话意图 → beast气泡，否则 → narrator
+    const isTalk=/说|问|答|对话|告诉|打招呼|你好|请问|喂|呼唤/.test(msg);
+
+    lock(true);
+    const th=addThinkingEl();
+
+    try{
+        let first=true, td;
+        await callStream(
+            messages,
+            (_,full)=>{
+                if(first){
+                    th.remove();
+                    td=addEntry(isTalk?'beast':'narrator','',isTalk?beastContext.name:null);
+                    td.classList.add('cursor'); first=false;
+                }
+                td.textContent=full; scrollPanel();
+            },
+            full=>{
+                if(td) td.classList.remove('cursor');
+                conversationHistory.push({role:'user',content:msg});
+                conversationHistory.push({role:'assistant',content:full});
+            }
+        );
+    }catch(e){ th.remove(); addEntry('narrator',`（${e.message}）`,null); }
+    finally{ lock(false); input.focus(); }
+}
+
+// ── 重置 ──
+function resetAll(){
+    conversationHistory=[]; beastContext={};
+    $('storyPanel').innerHTML='';
+    $('encounterWrap').classList.remove('visible');
+    $('quickActions').classList.remove('visible');
+    $('resetBtn').style.display='none';
+    $('inputCard').style.display='block';
+    $('startWrap').style.display='block';
+    ['beastName','beastText','authorName'].forEach(id=>$(id).value='');
+    $('beastName').focus();
+}
+
+function shake(el){ el.style.animation='none'; el.offsetHeight; el.style.animation='sk .4s ease'; }
+const ss=document.createElement('style');
+ss.textContent=`@keyframes sk{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}`;
+document.head.appendChild(ss);
+</script>
+</body>
+</html>
